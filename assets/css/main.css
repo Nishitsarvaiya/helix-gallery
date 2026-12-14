@@ -162,21 +162,6 @@ html.lenis body {
 		transform 0.45s ease;
 }
 
-/* Small pill transition (hover card) */
-.pill-enter-from {
-	opacity: 0;
-	transform: translateY(18rem) scale(0.96);
-}
-.pill-enter-active {
-	transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.pill-leave-to {
-	opacity: 0;
-	transform: translateY(-12rem) scale(0.96);
-}
-.pill-leave-active {
-	transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
 
 /* Shared underline-on-hover link */
 .u-link {

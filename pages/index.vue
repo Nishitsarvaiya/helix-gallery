@@ -21,13 +21,11 @@ definePageMeta({
   },
 })
 
-const { hover } = useDevice()
-
 /**
  * The preloader (HomeLoader, the "enter with / without sound" gate) is disabled.
  * Instead the site enters by itself as soon as the textures are loaded, and the
- * cards bloom in with no click. Ambient sound starts on the first click or key
- * press instead (see plugins/audio.client.ts), because browsers block audio until then.
+ * cards bloom in with no click. (There's no ambient sound; UI sounds unlock on
+ * the first click, see plugins/audio.client.ts.)
  * To bring the loader back: render <HomeLoader /> again and remove this watcher.
  */
 const exp = useExperienceStore()
@@ -38,7 +36,7 @@ watch(isReady, (ready) => { if (ready && !hasEntered.value) exp.setHasEntered() 
 <template>
   <main class="home">
     <HomeProjectList />
-    <HomeProjectHover v-if="hover" />
+    <HomeSpiralTitle />
   </main>
 </template>
 

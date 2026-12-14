@@ -2,7 +2,7 @@ import { onMounted, ref } from 'vue'
 
 /**
  * `hover` = a real mouse (hover: hover and pointer: fine).
- * Components use it to skip mouse-only UI (cursor image, hover pill, the
+ * Components use it to skip mouse-only UI (cursor image, the
  * next-project wheel gesture) on touch devices: they aren't just hidden,
  * they aren't mounted at all, so their listeners and rAF loops don't exist.
  *
