@@ -55,8 +55,3 @@ export const useThemeStore = defineStore('theme', () => {
   return { theme, init, setTheme, toggle };
 });
 
-export const useMenuStore = defineStore('menu', () => {
-  const isOpened = ref(false);
-  const toggle = (v?: boolean) => { isOpened.value = v ?? !isOpened.value; };
-  return { isOpened, toggle };
-});

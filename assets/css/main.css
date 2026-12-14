@@ -225,3 +225,11 @@ html.lenis body {
 	transform: scaleX(1);
 	transform-origin: left;
 }
+
+/* Buttons: SQUIRCLE corners where the browser supports `corner-shape` (Chrome 139+);
+   everywhere else the same rule is a plain fully-rounded (pill/circle) button.
+   9999px is clamped to half the shorter side, so it fits any button size. */
+.u-squircle {
+	border-radius: 9999px;
+	corner-shape: squircle;
+}

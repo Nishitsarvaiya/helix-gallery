@@ -35,9 +35,8 @@ function set(next: 'spiral' | 'list') {
 <style scoped>
 .switch {
   position: fixed;
-  top: calc(var(--grid-margin) + 4rem);
-  left: 50%;
-  transform: translateX(-50%);
+  right: var(--grid-margin);
+  bottom: var(--grid-margin);
   z-index: 20;
   display: flex;
   gap: 24rem;

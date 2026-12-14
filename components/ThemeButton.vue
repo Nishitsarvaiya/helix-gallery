@@ -3,7 +3,7 @@ import { storeToRefs } from 'pinia'
 import { useThemeStore } from '~/stores/ui'
 
 /**
- * Light/dark switch, sitting just left of the menu button.
+ * Light/dark switch, between the sound button and the info button (top right).
  * The theme is already on <html> before this mounts (inline head script);
  * init() only syncs the store with it.
  *
@@ -78,7 +78,7 @@ function toggle(e: MouseEvent) {
 
 <template>
   <button
-    class="theme"
+    class="theme u-squircle"
     :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
     :aria-pressed="theme === 'dark'"
     @click="toggle"
@@ -98,12 +98,11 @@ function toggle(e: MouseEvent) {
 .theme {
   position: fixed;
   top: var(--grid-margin);
-  /* menu button is 96rem wide at the same corner; 8rem gap */
-  right: calc(var(--grid-margin) + 96rem + 8rem);
+  /* left of the info button (44rem) with an 8rem gap */
+  right: calc(var(--grid-margin) + 44rem + 8rem);
   z-index: 20;
   width: 44rem;
   height: 44rem;
-  border-radius: 50%;
   background: var(--surface);
   color: var(--on-surface);
   display: grid;

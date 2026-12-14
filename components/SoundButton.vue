@@ -14,7 +14,7 @@ function toggle() {
 </script>
 
 <template>
-  <button class="sound" :aria-label="enabled ? 'Mute' : 'Unmute'" @click="toggle">
+  <button class="sound u-squircle" :aria-label="enabled ? 'Mute' : 'Unmute'" @click="toggle">
     <span class="bars" :class="{ off: !enabled }"><i /><i /><i /></span>
   </button>
 </template>
@@ -22,12 +22,12 @@ function toggle() {
 <style scoped>
 .sound {
   position: fixed;
-  right: var(--grid-margin);
-  bottom: var(--grid-margin);
-  z-index: 10;
+  top: var(--grid-margin);
+  /* left of the theme button: info (44) + gap (8) + theme (44) + gap (8) */
+  right: calc(var(--grid-margin) + 104rem);
+  z-index: 20;
   width: 44rem;
   height: 44rem;
-  border-radius: 50%;
   background: var(--surface);
   display: grid;
   place-items: center;

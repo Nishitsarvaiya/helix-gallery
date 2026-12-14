@@ -69,7 +69,9 @@ function close() {
 	z-index: 50;
 	width: 44rem;
 	height: 44rem;
-	border-radius: 50%;
+	/* squircle (corner-shape) with a full-round fallback, like the chrome buttons */
+	border-radius: 9999px;
+	corner-shape: squircle;
 	background: var(--on-surface);
 	color: var(--surface);
 	transition: transform 0.2s ease;

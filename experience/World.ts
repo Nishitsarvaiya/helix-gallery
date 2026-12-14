@@ -131,7 +131,7 @@ export default class World {
   };
 
   private onTap = (e: TouchEvent) => {
-    if (!this.experience.isActive || this.experience.logics.menuOpened) return;
+    if (!this.experience.isActive) return;
     const t = e.changedTouches[0];
     if (!t) return;
     this.experience.controls.normalizedMouse.set(
@@ -165,7 +165,7 @@ export default class World {
   }
 
   private updateHover() {
-    if (this.experience.controls.isTouch || this.experience.logics.menuOpened || !this.experience.isActive) return;
+    if (this.experience.controls.isTouch || !this.experience.isActive) return;
     const plane = this.pick();
     if (plane === this.hovered) return;
 
