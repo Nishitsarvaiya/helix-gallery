@@ -12,7 +12,7 @@ uniform vec2 uLayerSizes[MAX_WIPES];
 uniform float uLayerMix[MAX_WIPES];      // 0 = not started (or unused slot), ~1 = covers the card
 uniform float uLayerDir[MAX_WIPES];      // +1 rises from the bottom, -1 drops from the top
 uniform vec2 uPlaneSizes;
-uniform float uRevealProgress;           // card-level appear/disappear (rect mask)
+uniform float uRevealProgress;           // card-level appear/disappear (squircle mask)
 
 varying vec2 vUv;
 
@@ -25,10 +25,26 @@ vec2 coverUv(vec2 uv, vec2 imageSizes) {
   return uv * ratio + (1.0 - ratio) * 0.5;
 }
 
-float roundedRectSDF(vec2 p, vec2 halfSize, float radius) {
+// Same corner shape as plane.frag (keep these two in sync).
+#define CORNER_RADIUS 0.12  // in card units (card is 1 x 1.6)
+#define SQUIRCLE_N 4.0
+
+// Squircle corners: a rounded rect whose corners are SUPERELLIPSE arcs,
+// |x|^n + |y|^n = r^n, instead of circles (n = 2). n = 4 is the classic squircle:
+// the edge stays straight longer and curves more smoothly (no visible "kink"
+// where the straight edge meets the arc, unlike a circular corner).
+// Not an exact distance in the corners, but close enough for an AA'd mask.
+// The radius is clamped to the current half-size, so it can't fold over itself
+// while the card is still growing during the reveal.
+float squircleSDF(vec2 p, vec2 halfSize, float radius, float n) {
+  radius = min(radius, min(halfSize.x, halfSize.y));
   vec2 d = abs(p) - halfSize + radius;
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+  vec2 q = max(d, 0.0);
+  // max(..., 1e-8): keep pow() away from pow(0, 1/n) on picky drivers.
+  float corner = pow(max(pow(q.x, n) + pow(q.y, n), 1e-8), 1.0 / n);
+  return corner + min(max(d.x, d.y), 0.0) - radius;
 }
+
 
 // Paint one wipe layer over `below`.
 vec3 applyLayer(vec3 below, sampler2D tex, vec2 imageSizes, float progress, float dir) {
@@ -65,8 +81,7 @@ void main() {
   // --- card appear / disappear (same as plane.frag) ---
   float reveal = clamp(uRevealProgress, 0.0, 1.0);
   vec2 p = (vUv - 0.5) * uPlaneSizes;
-  // Square corners (radius 0). Use e.g. 0.06 * reveal for rounded ones.
-  float sdf = roundedRectSDF(p, 0.5 * uPlaneSizes * reveal, 0.0);
+  float sdf = squircleSDF(p, 0.5 * uPlaneSizes * reveal, CORNER_RADIUS, SQUIRCLE_N);
   float aa = fwidth(sdf);
   float alpha = (1.0 - smoothstep(-aa, aa, sdf)) * smoothstep(0.1, 1.0, uRevealProgress);
 

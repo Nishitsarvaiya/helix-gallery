@@ -23,11 +23,12 @@ void main() {
   // 2) Bend the whole column into a curve, in VIEW space. Cards far above or
   //    below the centre get pushed right by y². Done after the view matrix so
   //    it's always "screen-right", whatever the card's rotation on the helix.
-  // viewPosition.x += pow(worldPosition.y, 2.0) * 0.1;
+  viewPosition.x += pow(worldPosition.y, 2.0) * 0.05;
 
   // 3) Scroll bend: the middle of each card (uv.y = 0.5) shifts sideways in
   //    proportion to scroll speed, so cards "drag" through the air. At rest
   //    uScrollSpeed is near the idle drift, so this is almost zero.
+  viewPosition.x += cos(uv.y * PI) * uScrollSpeed * 0.8;
   viewPosition.x += sin(uv.y * PI) * uScrollSpeed * 2.0;
 
   gl_Position = projectionMatrix * viewPosition;

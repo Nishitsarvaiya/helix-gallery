@@ -9,17 +9,26 @@ uniform float uRevealProgress;  // 0 = collapsed, 1 = full card
 
 varying vec2 vUv;
 
-// Signed distance to a centred rounded rectangle in UV space.
-// < 0 inside, > 0 outside. `size` is the rect size in UV units (0..1).
-// float roundedRectSDF(vec2 uv, vec2 size, float radius) {
-//  vec2 d = abs(uv - 0.5) - size * 0.5 + radius;
-//  return length(max(d, 0.0)) - radius;
-// }
+// Corner shape of the card mask (see squircleSDF). Shared with cursor.frag.
+#define CORNER_RADIUS 0.12  // in card units (card is 1.7 x 1)
+#define SQUIRCLE_N 4.0      // 2 = ordinary round corners, 4 = squircle, higher = squarer
 
-float roundedRectSDF(vec2 p, vec2 halfSize, float radius) {
+// Squircle corners: a rounded rect whose corners are SUPERELLIPSE arcs,
+// |x|^n + |y|^n = r^n, instead of circles (n = 2). n = 4 is the classic squircle:
+// the edge stays straight longer and curves more smoothly (no visible "kink"
+// where the straight edge meets the arc, unlike a circular corner).
+// Not an exact distance in the corners, but close enough for an AA'd mask.
+// The radius is clamped to the current half-size, so it can't fold over itself
+// while the card is still growing during the reveal.
+float squircleSDF(vec2 p, vec2 halfSize, float radius, float n) {
+  radius = min(radius, min(halfSize.x, halfSize.y));
   vec2 d = abs(p) - halfSize + radius;
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+  vec2 q = max(d, 0.0);
+  // max(..., 1e-8): keep pow() away from pow(0, 1/n) on picky drivers.
+  float corner = pow(max(pow(q.x, n) + pow(q.y, n), 1e-8), 1.0 / n);
+  return corner + min(max(d.x, d.y), 0.0) - radius;
 }
+
 
 void main() {
   // --- object-fit: cover -------------------------------------------------
@@ -42,7 +51,7 @@ void main() {
     // Back faces (cards on the far side of the helix): a 3x3 Gaussian-ish blur
     // with a wide 40px tap spacing. 9 texture reads, no extra render target.
     // It's a cheap "frosted" back that reads as depth.
-    float o = 40.0 / 1024.0;
+    float o = 40.0 / 512.0;
     vec4 c = vec4(0.0);
     c += texture2D(uTexture, uv + vec2(-o, -o)) * 1.0;
     c += texture2D(uTexture, uv + vec2( 0., -o)) * 2.0;
@@ -57,15 +66,12 @@ void main() {
   }
 
   // --- reveal / hide mask --------------------------------------------------
-  // Instead of scaling the mesh, shrink a rect mask inside it, so the card
+  // Instead of scaling the mesh, shrink a squircle mask inside it, so the card
   // opens from its centre. Free anti-aliasing via smoothstep on the SDF.
-  // Corners are square (radius 0). For rounded corners that grow with the
-  // reveal, set radius back to e.g. 0.06 * reveal.
   float reveal = clamp(uRevealProgress, 0.0, 1.0);
   // Measured in the card's real size, not UV space, so a radius stays round on any aspect.
   vec2 p = (vUv - 0.5) * uPlaneSizes;
-  float radius = 0.0;
-  float sdf = roundedRectSDF(p, 0.5 * uPlaneSizes * reveal, radius);
+  float sdf = squircleSDF(p, 0.5 * uPlaneSizes * reveal, CORNER_RADIUS, SQUIRCLE_N);
   // fwidth: how much the SDF changes per screen pixel, giving a crisp 1px edge at any size.
   float aa = fwidth(sdf);
   float alpha = 1.0 - smoothstep(-aa, aa, sdf);

@@ -14,11 +14,12 @@ import type Experience from './Experience'
  *   every frame  -> velocity eases toward targetVelocity (easing 0.1)
  *                -> scrollOffset += velocity
  *                -> targetVelocity *= 0.9         (friction)
- *                -> but never below minSpeed      (the idle drift)
+ *                -> but never below MIN_SPEED     (the idle drift, if enabled)
  *
- * That last rule is why the spiral keeps turning slowly after you stop:
- * the target can't decay below 0.002, and it keeps the sign of your last
- * scroll, so it drifts in the direction you were going.
+ * Idle drift ("autoplay") is OFF: MIN_SPEED = 0, so the spiral coasts to a stop
+ * after you scroll. The original uses 0.002: the target then can't decay below
+ * that and keeps the sign of your last scroll, so the spiral keeps turning slowly
+ * in the direction you were going. Set it back to 0.002 to re-enable.
  *
  * `velocity` is also handed to the vertex shader to bend the cards while you scroll.
  */
@@ -28,15 +29,15 @@ export default class Controls extends EventEmitter {
   readonly WHEEL_FACTOR = 0.00015
   readonly MAX_SPEED = 2
   readonly FRICTION = 0.9
-  readonly MIN_SPEED = 0.002
+  readonly MIN_SPEED = 0 // idle drift off (original: 0.002)
   readonly DRAG_THRESHOLD = 8
 
   velocity = 0 // "wheelDeltaY" in the original
   targetVelocity = 0
   scrollOffset = 0
   direction = 1
-  // Raycasting runs every frame, not only on mousemove: the helix keeps drifting,
-  // so cards move under a still cursor. With ~21 quads a raycast costs almost nothing.
+  // Raycasting runs every frame, not only on mousemove: the helix keeps coasting
+  // after a scroll, so cards move under a still cursor. With ~21 quads a raycast costs almost nothing.
   normalizedMouse = new Vector2(0, 0)
 
   readonly isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0
@@ -127,7 +128,7 @@ export default class Controls extends EventEmitter {
   update() {
     this.velocity += (this.targetVelocity - this.velocity) * this.EASING
     this.scrollOffset += this.velocity
-    if (Math.abs(this.targetVelocity) < this.MIN_SPEED) this.targetVelocity = this.direction * this.MIN_SPEED
+    if (this.MIN_SPEED > 0 && Math.abs(this.targetVelocity) < this.MIN_SPEED) this.targetVelocity = this.direction * this.MIN_SPEED
     this.targetVelocity *= this.FRICTION
   }
 

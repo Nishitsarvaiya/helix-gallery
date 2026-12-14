@@ -19,9 +19,14 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
   // ---- Layout constants (from the original) ----------------------------
   static readonly SCALE_X = 1.7;     // cards are 1.7:1
   static readonly SCALE_Y = 1;
-  static readonly VERTICAL_GAP = 0.46; // world units between consecutive cards (was 0.3)
-  static readonly ANGLE_GAP = 0.85;    // radians between consecutive cards (~52°, was 0.82)
-  static readonly RADIUS = 2.0;         // helix radius
+  static readonly VERTICAL_GAP = 0.33; // world units between consecutive cards (was 0.3)
+  static readonly ANGLE_GAP = 0.66;    // radians between consecutive cards (~52°, was 0.82)
+  static readonly RADIUS = 2.6;         // helix radius
+  // Depth: cards shrink toward the top/bottom of the screen, so the centre card
+  // reads as closest. Scale is 1 at screen centre (y = 0), easing down to
+  // EDGE_SCALE at EDGE_RANGE world units above/below (~the viewport edge).
+  static readonly EDGE_SCALE = 0.9;
+  static readonly EDGE_RANGE = 2.5;
 
   hoverProgress = 0;
   hoverTarget = 0;
@@ -94,7 +99,8 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
     // The double modulo handles negative offsets (scrolling backwards).
     let slot = this.index - scrollOffset;
     slot = ((slot % this.slotCount) + this.slotCount) % this.slotCount;
-    // Relative to the middle, so the centre card sits in front of the camera.
+    // Relative to the middle slot. NOTE: k = 0 sits side-on at the right; the
+    // camera-facing "centred" card is found in World.updateCentered().
     const k = slot - this.centerIndex;
 
     // While hiding, cards slide 1.5 units up (or down when revealing) and the
@@ -106,6 +112,12 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
     const angle = k * ProjectPlane.ANGLE_GAP;
 
     this.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+
+    // Shrink with distance from the screen's vertical centre (smoothstep falloff).
+    // Same factor on both axes, so the 1.7:1 aspect (and uPlaneSizes) stays valid.
+    const t = Math.min(Math.abs(y) / ProjectPlane.EDGE_RANGE, 1);
+    const depth = 1 - (1 - ProjectPlane.EDGE_SCALE) * t * t * (3 - 2 * t);
+    this.scale.set(ProjectPlane.SCALE_X * depth, ProjectPlane.SCALE_Y * depth, 1);
     // Face outward from the helix axis: tangent rotation + 90°.
     this.rotation.y = -angle + Math.PI / 2;
 
