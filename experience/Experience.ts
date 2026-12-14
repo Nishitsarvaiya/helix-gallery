@@ -1,4 +1,4 @@
-import { Color, Scene } from 'three'
+import { Scene } from 'three'
 import Sizes from './utils/Sizes'
 import Time from './utils/Time'
 import Controls from './Controls'
@@ -51,12 +51,15 @@ export default class Experience {
   world: World | null = null
   cursor: CursorPlane | null = null
   isActive = true
+  /** Current page text colour (CSS --fg). Used by World for the axis line. */
+  fgColor = '#101114'
 
   static get(): Experience | null {
     return Experience.instance
   }
 
-  constructor(canvas: HTMLCanvasElement, projects: Project[], bgColor: string) {
+  /** `colors.fg` = the CSS --fg of the current theme; see setColors() for switches. */
+  constructor(canvas: HTMLCanvasElement, projects: Project[], colors: { fg: string }) {
     if (Experience.instance) {
       // Constructors can return an object: the existing instance wins.
       // eslint-disable-next-line no-constructor-return
@@ -72,18 +75,17 @@ export default class Experience {
     this.scene = new Scene()
     this.overlay = new Scene()
     this.camera = new Camera(this)
-    // Colour-space gotcha: `new Color('#101114')` stores LINEAR values.
-    // - setClearColor expects that, and three handles the conversion itself.
-    // - A uniform in a custom ShaderMaterial is passed RAW to GLSL, and our
-    //   shaders output raw values with no colorspace chunk. So the fill colour
-    //   must be converted back to sRGB numbers, or the faded edges come out
-    //   darker than the CSS background. (Same reason the textures are left
-    //   without a colorSpace, see Resources.ts.)
-    const bg = new Color(bgColor)
-    this.renderer = new Renderer(this, bg)
-    this.postprocessing = new PostProcessing(this, bg.clone().convertLinearToSRGB())
+    // The canvas is transparent (Renderer.ts) and the edges fade to transparent
+    // (edgeFade.frag), so the scene no longer needs the page's bg colour at all:
+    // the page itself shows through. Only --fg is used (the axis line, World.ts).
+    this.fgColor = colors.fg
+    this.renderer = new Renderer(this)
+    this.postprocessing = new PostProcessing(this)
     this.resources = new Resources(
       projects.map((p) => ({ name: p.slug, type: 'texture' as const, path: p.texture })),
+      // Upload each texture to the GPU as soon as it loads (idle time), not on
+      // the first frame that draws it (mid-reveal). See Resources.ts.
+      (texture) => this.renderer.instance.initTexture(texture),
     )
 
     this.resources.on('ready', () => {
@@ -94,10 +96,25 @@ export default class Experience {
     this.time.on('tick', this.update)
   }
 
+  /**
+   * Theme switch: recolour what in the scene copies a page colour. With the
+   * transparent canvas that's only the axis line (--fg); the background is the
+   * page itself. The cards are photos and don't change.
+   */
+  setColors({ fg }: { fg: string }) {
+    this.fgColor = fg
+    this.world?.setAxisColor(fg)
+    // Draw NOW rather than on the next tick: the theme switch's view transition
+    // snapshots the page right after the DOM update, and the canvas must already
+    // show the new colours in that snapshot.
+    if (this.isActive) this.render()
+  }
+
   private resize = () => {
     this.camera.resize()
     this.renderer.resize()
     this.postprocessing.resize()
+    this.world?.grid.resize()
   }
 
   private update = () => {
@@ -105,6 +122,11 @@ export default class Experience {
     this.controls.update()
     this.world?.update()
     this.cursor?.update()
+    this.render()
+  }
+
+  /** Draw the current state (no simulation step). */
+  private render() {
     this.postprocessing.render()
     this.renderer.renderOverlay(this.overlay, this.camera.instance)
   }

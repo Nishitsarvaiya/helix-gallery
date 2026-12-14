@@ -1,4 +1,3 @@
-import { Color } from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
@@ -7,7 +6,8 @@ import fragmentShader from './shaders/edgeFade.frag?raw'
 import type Experience from './Experience'
 
 /**
- * One pass only: fade the top and bottom 20% of the frame into a flat colour.
+ * One pass only: fade the top and bottom of the frame to TRANSPARENT, so the
+ * cards dissolve into whatever is behind the canvas (the page colour).
  *
  * The original calls this "noisePass", but there's no noise in it; it's this
  * gradient. It's the cheapest possible way to make cards "dissolve" at the
@@ -23,20 +23,22 @@ export default class PostProcessing {
   private renderPass: RenderPass
   private fadePass: ShaderPass
 
-  constructor(private experience: Experience, fillColor: Color) {
+  constructor(private experience: Experience) {
     const { scene, camera, renderer } = experience
     this.composer = new EffectComposer(renderer.instance)
     this.renderPass = new RenderPass(scene, camera.instance)
     this.fadePass = new ShaderPass({
       uniforms: {
         tDiffuse: { value: null },
-        uFillColor: { value: fillColor },
       },
       vertexShader,
       fragmentShader,
     })
     this.composer.addPass(this.renderPass)
     this.composer.addPass(this.fadePass)
+    // The transparent clear survives the chain: RenderPass clears its target with
+    // the renderer's clear colour/alpha (0,0,0,0, see Renderer.ts), and the
+    // composer's targets are RGBA (half-float), so alpha reaches edgeFade.frag.
     this.resize()
   }
 

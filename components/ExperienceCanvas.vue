@@ -2,7 +2,7 @@
 import Experience from '~/experience/Experience'
 import type { Project } from '~/data/projects'
 import { useExperienceStore } from '~/stores/experience'
-import { useContentStore } from '~/stores/ui'
+import { useContentStore, useThemeStore } from '~/stores/ui'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const store = useExperienceStore()
@@ -10,13 +10,18 @@ const content = useContentStore()
 const route = useRoute()
 const router = useRouter()
 const audio = useAudio()
+const theme = useThemeStore()
+
+/** The current theme's text colour (CSS --fg), for the axis line. */
+function pageColors() {
+  return { fg: getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#101114' }
+}
 
 const onHome = computed(() => route.path === '/')
 
 onMounted(() => {
   if (!canvas.value) return
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff'
-  const experience = new Experience(canvas.value, content.projects, bg)
+  const experience = new Experience(canvas.value, content.projects, pageColors())
   store.setExperience(experience)
 
   // Three -> Vue bridge. The scene says what happened; Vue decides what that means.
@@ -27,11 +32,25 @@ onMounted(() => {
   experience.logics.on('hoverProject', (project: Project | null) => {
     if (project) audio.play('hover')
   })
+  // Gear ratchet while the spiral turns. The tick RATE follows the scroll speed
+  // (one per tooth, see World.updateGear). Speed only changes the LOUDNESS; the
+  // playback rate stays 1 so the click never takes on a pitch.
+  // |velocity| ~0.02 slow .. 0.3+ fling.
+  experience.logics.on('gearTick', (speed: number) => {
+    const t = Math.min(speed / 0.3, 1)
+    audio.play('gear', { volume: 0.6 + 0.4 * t })
+  })
 
   // A deep link (e.g. /projects/x) never shows the loader, so skip the gate.
   if (!onHome.value) store.hasEntered = true
   if (!onHome.value) experience.pause()
 })
+
+// Theme switch: data-theme is already updated on <html> (the store does that
+// synchronously), so the CSS tokens are current; push them into the scene.
+// flush 'sync': recolour inside the same call as the toggle, so ThemeButton's
+// view transition captures a canvas that's already in the new theme.
+watch(() => theme.theme, () => store.experience?.setColors(pageColors()), { flush: 'sync' })
 
 /**
  * Pause the loop off the home page, but only after 500ms: long enough for the
