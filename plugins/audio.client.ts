@@ -63,5 +63,18 @@ export default defineNuxtPlugin(() => {
     fadeRaf = requestAnimationFrame(step)
   }
 
+  /**
+   * With the preloader disabled there's no "enter" click to unlock audio, so the
+   * ambient loop starts on the first click / tap / key press anywhere instead.
+   * It starts even if muted, so the sound button later only has to unmute it.
+   */
+  const startAmbient = () => {
+    window.removeEventListener('pointerdown', startAmbient)
+    window.removeEventListener('keydown', startAmbient)
+    play('ambient', true)
+  }
+  window.addEventListener('pointerdown', startAmbient, { passive: true })
+  window.addEventListener('keydown', startAmbient)
+
   return { provide: { audio: { play, mute, fadeGlobalVolume, sounds } } }
 })

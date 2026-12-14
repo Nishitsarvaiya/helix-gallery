@@ -36,7 +36,8 @@ import type { Project } from '~/data/projects'
 export default class Experience {
   private static instance: Experience | null = null
 
-  canvas: HTMLCanvasElement
+  // `!` like the rest: TS can't see through the singleton early-return in the constructor.
+  canvas!: HTMLCanvasElement
   sizes!: Sizes
   time!: Time
   controls!: Controls

@@ -9,6 +9,7 @@ Read **ARCHITECTURE.md** first.
 ```bash
 npm install --legacy-peer-deps   # see note below
 npm run dev                      # http://localhost:3000
+npm run typecheck                # vue-tsc over .ts and .vue files
 npm run generate                 # static build in .output/public
 npx serve .output/public
 ```
@@ -25,12 +26,13 @@ experience/            plain TS + Three, no Vue
   Controls.ts          wheel/touch physics
   World.ts             planes, raycast hover, show/hide stagger
   ProjectPlane.ts      helix placement + uniforms
-  shaders/             plane.vert/.frag, edgeFade.frag
+  CursorPlane.ts       list-view cursor image (bends, wipes between projects)
+  shaders/             plane, cursor, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, menu)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)
 components/            ExperienceCanvas, SiteChrome, ViewSwitch, SiteMenu, SoundButton
-  home/                Loader, ProjectList, CursorImage, ProjectHover
+  home/                Loader (disabled), ProjectList, ProjectHover
   project/             Card, Infos, Styleframes, Next, NextProgress
   about/               ScrollText, Marquee, Links
 pages/                 index, about, projects/[slug]

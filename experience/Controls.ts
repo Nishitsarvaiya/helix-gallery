@@ -36,7 +36,7 @@ export default class Controls extends EventEmitter {
   scrollOffset = 0
   direction = 1
   // Raycasting runs every frame, not only on mousemove: the helix keeps drifting,
-  // so cards move under a still cursor. With ~18 quads a raycast costs almost nothing.
+  // so cards move under a still cursor. With ~21 quads a raycast costs almost nothing.
   normalizedMouse = new Vector2(0, 0)
 
   readonly isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0

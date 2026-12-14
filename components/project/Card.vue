@@ -2,7 +2,7 @@
 import type { Project } from '~/data/projects';
 
 /**
- * The white sheet that slides up over the dark page. Hero, infos, styleframes.
+ * The dark sheet (--surface) that slides up over the light page. Hero, infos, styleframes.
  * The original shows a muted autoplaying HLS preview here (hls.js + Mux) with a
  * click-to-open full player, and ducks the global volume while it plays.
  * This study uses the still image. The ducking API is in the audio plugin

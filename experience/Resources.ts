@@ -3,6 +3,9 @@ import EventEmitter from './utils/EventEmitter'
 
 export type Source = { name: string; type: 'texture'; path: string }
 
+/** A loaded texture whose `image` is known to be an <img> (so `.width` / `.height` type-check). */
+export type ImageTexture = Texture<HTMLImageElement>
+
 /**
  * Loads every texture up front and reports progress.
  *
@@ -12,13 +15,13 @@ export type Source = { name: string; type: 'texture'; path: string }
  *
  * PERF: textures are the 512px versions of the thumbnails. A card on screen
  * is ~300–450 CSS px wide; at 2x DPR plus motion and the hover darken, 512 is
- * plenty. 9 projects x 512x288 is a tiny GPU footprint.
+ * plenty. 7 projects x 512x819 is a tiny GPU footprint.
  *
  * The original also wired up GLTF and cube-texture loaders that were never used.
  * They're left out here so they don't land in the bundle.
  */
 export default class Resources extends EventEmitter {
-  items: Record<string, Texture> = {}
+  items: Record<string, ImageTexture> = {}
   loaded = 0
   toLoad: number
   private loader = new TextureLoader()
@@ -32,7 +35,7 @@ export default class Resources extends EventEmitter {
     }
   }
 
-  private onLoaded(source: Source, texture: Texture) {
+  private onLoaded(source: Source, texture: ImageTexture) {
     // No colorSpace set on purpose: the custom fragment shader outputs the
     // texel as-is, without three's colorspace chunk, so leaving the data
     // untouched shows the sRGB image exactly as authored.

@@ -24,7 +24,7 @@ const onHome = computed(() => route.path === '/')
   font-size: 20rem;
   font-weight: 600;
   letter-spacing: -0.05em;
-  /* Invert against whatever is underneath, so it stays readable over the white card. */
+  /* Invert against whatever is underneath, so it stays readable over the dark project card. */
   mix-blend-mode: difference;
 }
 .wordmark span { color: var(--accent); }

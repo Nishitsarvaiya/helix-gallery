@@ -95,7 +95,7 @@ export default class World {
   // ------------------------------------------------------------ show/hide
   /**
    * Staggered by `index % 4`, so neighbouring cards fall in small waves instead of
-   * all at once or one by one (which would take too long with 18).
+   * all at once or one by one (which would take too long with 21).
    */
   hide() {
     this.stagger((p) => p.hide(), 30)

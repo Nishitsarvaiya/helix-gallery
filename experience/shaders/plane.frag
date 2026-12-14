@@ -57,13 +57,14 @@ void main() {
   }
 
   // --- reveal / hide mask --------------------------------------------------
-  // Instead of scaling the mesh, shrink a rounded-rect mask inside it. The
-  // corner radius grows with the reveal, so a card opens from a soft dot
-  // into a rounded card. Free anti-aliasing via smoothstep on the SDF.
+  // Instead of scaling the mesh, shrink a rect mask inside it, so the card
+  // opens from its centre. Free anti-aliasing via smoothstep on the SDF.
+  // Corners are square (radius 0). For rounded corners that grow with the
+  // reveal, set radius back to e.g. 0.06 * reveal.
   float reveal = clamp(uRevealProgress, 0.0, 1.0);
-  // Measured in the card's real size, not UV space, so corners stay round on any aspect.
+  // Measured in the card's real size, not UV space, so a radius stays round on any aspect.
   vec2 p = (vUv - 0.5) * uPlaneSizes;
-  float radius = 0.06 * reveal;
+  float radius = 0.0;
   float sdf = roundedRectSDF(p, 0.5 * uPlaneSizes * reveal, radius);
   // fwidth: how much the SDF changes per screen pixel, giving a crisp 1px edge at any size.
   float aa = fwidth(sdf);

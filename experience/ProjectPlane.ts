@@ -1,9 +1,10 @@
-import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Texture, Uniform, Vector2 } from 'three'
-import vertexShader from './shaders/plane.vert?raw'
-import fragmentShader from './shaders/plane.frag?raw'
-import { damp, lerp } from './utils/math'
-import type Experience from './Experience'
-import type { Project } from '~/data/projects'
+import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Uniform, Vector2 } from 'three';
+import vertexShader from './shaders/plane.vert?raw';
+import fragmentShader from './shaders/plane.frag?raw';
+import { damp, lerp } from './utils/math';
+import type Experience from './Experience';
+import type { ImageTexture } from './Resources';
+import type { Project } from '~/data/projects';
 
 /**
  * One card on the helix.
@@ -16,45 +17,45 @@ import type { Project } from '~/data/projects'
  */
 export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
   // ---- Layout constants (from the original) ----------------------------
-  static readonly SCALE_X = 1.7     // cards are 1.7:1
-  static readonly SCALE_Y = 1
-  static readonly VERTICAL_GAP = 0.3 // world units between consecutive cards
-  static readonly ANGLE_GAP = 0.82   // radians between consecutive cards (~49°)
-  static readonly RADIUS = 2.0         // helix radius
+  static readonly SCALE_X = 1.7;     // cards are 1.7:1
+  static readonly SCALE_Y = 1;
+  static readonly VERTICAL_GAP = 0.46; // world units between consecutive cards (was 0.3)
+  static readonly ANGLE_GAP = 0.85;    // radians between consecutive cards (~52°, was 0.82)
+  static readonly RADIUS = 2.0;         // helix radius
 
-  hoverProgress = 0
-  hoverTarget = 0
+  hoverProgress = 0;
+  hoverTarget = 0;
   /** 1 = hidden (collapsed), 0 = fully revealed. Starts hidden, so the first reveal animates in. */
-  hiddenProgress = 1
-  hiddenTarget = 1
-  isHovered = false
-  isHidden = true
+  hiddenProgress = 1;
+  hiddenTarget = 1;
+  isHovered = false;
+  isHidden = true;
 
-  private centerIndex: number
+  private centerIndex: number;
 
   constructor(
     private experience: Experience,
     public readonly index: number,
     public readonly project: Project,
-    private count: number,
+    private slotCount: number, // NOT `count`: that name is a three.js Mesh property
     geometry: PlaneGeometry, // shared by every plane, see World
-    texture: Texture,
+    texture: ImageTexture,
   ) {
     // Material is built before super() so Mesh doesn't allocate a throwaway default one.
-    super(geometry, ProjectPlane.createMaterial(texture))
-    this.centerIndex = Math.floor(count / 2)
-    this.scale.set(ProjectPlane.SCALE_X, ProjectPlane.SCALE_Y, 1)
-    experience.scene.add(this)
-    this.update()
+    super(geometry, ProjectPlane.createMaterial(texture));
+    this.centerIndex = Math.floor(slotCount / 2);
+    this.scale.set(ProjectPlane.SCALE_X, ProjectPlane.SCALE_Y, 1);
+    experience.scene.add(this);
+    this.update();
   }
 
   /**
    * One material per plane (each has its own texture + hover state). With
-   * ~18 planes that's 18 draw calls, which is nothing. See ARCHITECTURE.md for
+   * ~21 planes that's 21 draw calls, which is nothing. See ARCHITECTURE.md for
    * when an InstancedMesh + texture atlas would be worth it.
    * Same shader source = three compiles the program ONCE and shares it.
    */
-  private static createMaterial(texture: Texture) {
+  private static createMaterial(texture: ImageTexture) {
     return new ShaderMaterial({
       uniforms: {
         uTexture: new Uniform(texture),
@@ -69,62 +70,62 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
       fragmentShader,
       transparent: true, // the reveal mask writes alpha
       side: DoubleSide,  // back faces get the blurred look
-    })
+    });
   }
 
-  reveal() { this.isHidden = false; this.hiddenTarget = 0 }
-  hide() { this.isHidden = true; this.hiddenTarget = 1 }
+  reveal() { this.isHidden = false; this.hiddenTarget = 0; }
+  hide() { this.isHidden = true; this.hiddenTarget = 1; }
 
   setHovered(value: boolean) {
-    this.isHovered = value
-    this.hoverTarget = value ? 1 : 0
+    this.isHovered = value;
+    this.hoverTarget = value ? 1 : 0;
   }
 
   update() {
-    const { delta } = this.experience.time
-    const { scrollOffset, velocity } = this.experience.controls
+    const { delta } = this.experience.time;
+    const { scrollOffset, velocity } = this.experience.controls;
 
     // ---- Animate state toward targets (frame-rate independent) ----
-    this.hoverProgress = lerp(this.hoverProgress, this.hoverTarget, damp(this.isHovered ? 0.09 : 0.07, delta, 0.2))
-    this.hiddenProgress = lerp(this.hiddenProgress, this.hiddenTarget, damp(0.05, delta, 0.15))
+    this.hoverProgress = lerp(this.hoverProgress, this.hoverTarget, damp(this.isHovered ? 0.09 : 0.07, delta, 0.2));
+    this.hiddenProgress = lerp(this.hiddenProgress, this.hiddenTarget, damp(0.05, delta, 0.15));
 
     // ---- Where am I on the helix? ----
-    // Slot = my index minus how far we've scrolled, wrapped into [0, count).
+    // Slot = my index minus how far we've scrolled, wrapped into [0, slotCount).
     // The double modulo handles negative offsets (scrolling backwards).
-    let slot = this.index - scrollOffset
-    slot = ((slot % this.count) + this.count) % this.count
+    let slot = this.index - scrollOffset;
+    slot = ((slot % this.slotCount) + this.slotCount) % this.slotCount;
     // Relative to the middle, so the centre card sits in front of the camera.
-    const k = slot - this.centerIndex
+    const k = slot - this.centerIndex;
 
     // While hiding, cards slide 1.5 units up (or down when revealing) and the
     // radius halves. That's what makes "spiral -> list" look like the helix
     // collapsing into itself.
-    const slide = this.isHidden ? 1.5 : -1.5
-    const y = k * ProjectPlane.VERTICAL_GAP - 0.8 - this.hiddenProgress * slide
-    const radius = ProjectPlane.RADIUS * (1 - this.hiddenProgress / 2)
-    const angle = k * ProjectPlane.ANGLE_GAP
+    const slide = this.isHidden ? 1.5 : -1.5;
+    const y = k * ProjectPlane.VERTICAL_GAP - 0.8 - this.hiddenProgress * slide;
+    const radius = ProjectPlane.RADIUS * (1 - this.hiddenProgress / 2);
+    const angle = k * ProjectPlane.ANGLE_GAP;
 
-    this.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius)
+    this.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
     // Face outward from the helix axis: tangent rotation + 90°.
-    this.rotation.y = -angle + Math.PI / 2
+    this.rotation.y = -angle + Math.PI / 2;
 
     // ---- Push state into the shader ----
-    const u = this.material.uniforms
-    u.uColorStrength.value = 0.55 * this.hoverProgress
-    u.uZoom.value = 1 + 0.05 * this.hoverProgress
+    const u = this.material.uniforms;
+    u.uColorStrength.value = 0.55 * this.hoverProgress;
+    u.uZoom.value = 1 + 0.05 * this.hoverProgress;
     // Hover shrinks the mask 5% (a subtle "press"), hide collapses it to 0.
-    u.uRevealProgress.value = (1 - this.hoverProgress * 0.05) * (1 - this.hiddenProgress)
-    u.uScrollSpeed.value = velocity
+    u.uRevealProgress.value = (1 - this.hoverProgress * 0.05) * (1 - this.hiddenProgress);
+    u.uScrollSpeed.value = velocity;
   }
 
   /** Visible enough to be clickable? */
   get interactive() {
-    return this.hiddenProgress < 0.01
+    return this.hiddenProgress < 0.01;
   }
 
-  dispose() {
+  override dispose() {
     // Geometry is shared. World disposes it once.
-    this.material.dispose()
-    this.experience.scene.remove(this)
+    this.material.dispose();
+    this.experience.scene.remove(this);
   }
 }

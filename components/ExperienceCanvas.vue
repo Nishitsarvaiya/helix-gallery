@@ -15,7 +15,7 @@ const onHome = computed(() => route.path === '/')
 
 onMounted(() => {
   if (!canvas.value) return
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#101114'
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff'
   const experience = new Experience(canvas.value, content.projects, bg)
   store.setExperience(experience)
 

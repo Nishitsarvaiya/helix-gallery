@@ -5,7 +5,7 @@ import type { Project } from '~/data/projects';
 
 /**
  * "Next project" section. It's `position: sticky; bottom: 0` and sits BEHIND the
- * white card (card is z-index 10), so it's revealed as the card scrolls away.
+ * project card (card is z-index 10), so it's revealed as the card scrolls away.
  * There's no pinning JS; CSS sticky does the layering.
  *
  * Three scroll effects, all keyed to the bottom of #project-card:
