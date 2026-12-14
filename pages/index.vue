@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
 import { useExperienceStore } from '~/stores/experience'
 import { useHomeViewStore } from '~/stores/ui'
 import { fadeTransition } from '~/utils/transitions'
@@ -9,7 +8,7 @@ definePageMeta({
   /**
    * Coming BACK to home from another page in spiral mode: bloom the cards
    * again. 300ms lets the canvas fade back in first.
-   * (On first load the isReady watcher below does this instead.)
+   * (On first load, entering through HomeLoader does this instead.)
    */
   middleware(to, from) {
     if (import.meta.server) return
@@ -20,21 +19,13 @@ definePageMeta({
     }
   },
 })
-
-/**
- * The preloader (HomeLoader, the "enter with / without sound" gate) is disabled.
- * Instead the site enters by itself as soon as the textures are loaded, and the
- * cards bloom in with no click. (There's no ambient sound; UI sounds unlock on
- * the first click, see plugins/audio.client.ts.)
- * To bring the loader back: render <HomeLoader /> again and remove this watcher.
- */
-const exp = useExperienceStore()
-const { isReady, hasEntered } = storeToRefs(exp)
-watch(isReady, (ready) => { if (ready && !hasEntered.value) exp.setHasEntered() }, { immediate: true })
 </script>
 
 <template>
   <main class="home">
+    <!-- Preloader + "enter with / without sound" gate. Its click is the user
+         gesture that unlocks audio, and entering blooms the cards in. -->
+    <HomeLoader />
     <HomeProjectList />
     <HomeSpiralTitle />
   </main>

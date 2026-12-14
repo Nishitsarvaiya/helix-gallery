@@ -38,8 +38,8 @@ function enter(withSound: boolean) {
     audio.mute(true)
     audioStore.setEnabled(false)
   }
-  // Start the loop either way. This click is the user gesture that unlocks audio.
-  audio.play('ambient', true)
+  // This click is the user gesture that unlocks audio (no ambient loop any more).
+  audio.play('click')
   exp.setHasEntered()
 }
 </script>
@@ -78,7 +78,7 @@ function enter(withSound: boolean) {
 
 .actions { display: flex; flex-direction: column; align-items: center; gap: 20rem; opacity: 0; pointer-events: none; transition: opacity 0.3s ease-out 0.2s; }
 .actions.show { opacity: 1; pointer-events: auto; }
-.enter { background: var(--surface); color: var(--on-surface); padding: 14rem 22rem; border-radius: 40rem; font-weight: 500; }
+.enter { background: var(--surface); color: var(--on-surface); padding: 14rem 22rem; border-radius: 9999px; corner-shape: squircle; font-weight: 500; }
 .quiet { font-size: 14rem; opacity: 0.7; }
 
 .count {
