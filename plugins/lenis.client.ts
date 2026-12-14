@@ -1,8 +1,8 @@
-import Lenis from 'lenis'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { SplitText } from 'gsap/SplitText'
-import { shallowRef } from 'vue'
+import Lenis from 'lenis';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
+import { shallowRef } from 'vue';
 
 /**
  * Smooth scroll for the DOM pages (list view, project pages, about).
@@ -21,23 +21,23 @@ import { shallowRef } from 'vue'
  * one. It's left out here.
  */
 export default defineNuxtPlugin((nuxtApp) => {
-  gsap.registerPlugin(ScrollTrigger, SplitText)
+  gsap.registerPlugin(ScrollTrigger, SplitText);
 
   const lenis = new Lenis({
     wheelMultiplier: 0.8,
-    duration: 1.2,
+    duration: 1,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // expo out
     gestureOrientation: 'vertical',
     autoRaf: false,
     autoResize: true,
-  })
+  });
 
-  lenis.on('scroll', ScrollTrigger.update)
-  gsap.ticker.add((time) => lenis.raf(time * 1000))
-  gsap.ticker.lagSmoothing(0)
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((time) => lenis.raf(time * 1000));
+  gsap.ticker.lagSmoothing(0);
 
   // Page content changes size after a route change; recompute trigger positions.
-  nuxtApp.hook('page:finish', () => ScrollTrigger.refresh())
+  nuxtApp.hook('page:finish', () => ScrollTrigger.refresh());
 
-  return { provide: { lenis: shallowRef(lenis) } }
-})
+  return { provide: { lenis: shallowRef(lenis) } };
+});
