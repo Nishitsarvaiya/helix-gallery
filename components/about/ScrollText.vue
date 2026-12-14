@@ -48,7 +48,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => ctx?.revert())
 
-const img = (i: number) => projects[i % projects.length]?.texture
+const img = (i: number) => projects[i % projects.length]?.small
 </script>
 
 <template>

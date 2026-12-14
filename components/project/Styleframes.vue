@@ -26,7 +26,7 @@ onBeforeUnmount(() => ctx?.revert());
 <template>
 	<div class="frames">
 		<div v-for="(src, i) in frames" :key="src" ref="items" class="frame">
-			<img :src="src" :alt="`Styleframe ${i + 1}`" loading="lazy" />
+			<img :src="src" :alt="`Styleframe ${i + 1}`" loading="lazy" decoding="async" />
 		</div>
 	</div>
 </template>

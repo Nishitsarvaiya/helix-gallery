@@ -9,9 +9,13 @@ export type Project = {
   title: string
   year: number
   shortDescription: string
-  /** Large image shown on the project page */
+  /** Large image (1000x1600 AVIF) shown on the project page */
   thumbnail: string
-  /** 512px version, used as the WebGL texture */
+  /** Mid-size DOM images (styleframes, about marquee). The hero AVIF is already light. */
+  medium: string
+  /** Tiny DOM images (inline about-text bubbles) */
+  small: string
+  /** 512px-wide JPG, WebGL texture (decoded off the main thread) */
   texture: string
   styleframes: string[]
   externalUrl?: string
@@ -28,8 +32,10 @@ const make = (slug: string, title: string, year: number, shortDescription: strin
     title,
     year,
     shortDescription,
-    thumbnail: `/projects/${slug}.avif`, // full size, DOM only
-    texture: `/projects/${slug}-512.jpg`, // 512px wide, WebGL only
+    thumbnail: `/projects/${slug}.avif`, // 1000px wide, DOM
+    medium: `/projects/${slug}.avif`,
+    small: `/projects/${slug}-512.jpg`,
+    texture: `/projects/${slug}-512.jpg`, // 512px wide, WebGL
     styleframes: frames.map((s) => `/projects/${s}.avif`),
   }
 }

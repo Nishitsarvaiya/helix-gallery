@@ -1,10 +1,10 @@
-import { Texture, TextureLoader } from 'three'
+import { ImageBitmapLoader, Texture, TextureLoader } from 'three'
 import EventEmitter from './utils/EventEmitter'
 
 export type Source = { name: string; type: 'texture'; path: string }
 
-/** A loaded texture whose `image` is known to be an <img> (so `.width` / `.height` type-check). */
-export type ImageTexture = Texture<HTMLImageElement>
+/** A loaded texture whose image has a known size (`.width` / `.height` type-check). */
+export type ImageTexture = Texture<ImageBitmap | HTMLImageElement>
 
 /**
  * Loads every texture up front and reports progress.
@@ -13,9 +13,17 @@ export type ImageTexture = Texture<HTMLImageElement>
  * The scene (World) is only built on `ready`, so no plane ever renders with
  * a missing texture or pops in late.
  *
- * PERF: textures are the 512px versions of the thumbnails. A card on screen
- * is ~300–450 CSS px wide; at 2x DPR plus motion and the hover darken, 512 is
- * plenty. 7 projects x 512x819 is a tiny GPU footprint.
+ * PERF, three things keep this from stuttering the page:
+ *  1. Size: textures are 512px-wide JPGs (~40-80 KB each), not the 1000px AVIFs
+ *     the DOM shows. A card on screen is ~300-450 CSS px wide and blurred/moving.
+ *  2. Decode OFF the main thread: ImageBitmapLoader uses createImageBitmap, which
+ *     decodes in the background. TextureLoader uses an <img>, which the browser
+ *     decodes on the main thread at the moment of the first GPU upload, i.e. in
+ *     the middle of the reveal animation. (Older Safari/Firefox ignore the
+ *     flipY option, so they fall back to TextureLoader, like three's GLTFLoader.)
+ *  3. Upload EARLY: `prepare` (renderer.initTexture) pushes each texture to the
+ *     GPU as soon as it arrives, while the page is idle, not on the first frame
+ *     that draws it.
  *
  * The original also wired up GLTF and cube-texture loaders that were never used.
  * They're left out here so they don't land in the bundle.
@@ -24,15 +32,39 @@ export default class Resources extends EventEmitter {
   items: Record<string, ImageTexture> = {}
   loaded = 0
   toLoad: number
-  private loader = new TextureLoader()
 
-  constructor(private sources: Source[]) {
+  constructor(private sources: Source[], private prepare?: (texture: ImageTexture) => void) {
     super()
     this.toLoad = sources.length
     if (this.toLoad === 0) queueMicrotask(() => this.trigger('ready'))
-    for (const source of sources) {
-      this.loader.load(source.path, (texture) => this.onLoaded(source, texture))
+
+    if (Resources.canUseImageBitmap()) {
+      // Flip during decode (WebGL's Y is up); the texture itself must then NOT flip.
+      const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
+      for (const source of sources) {
+        loader.load(source.path, (bitmap) => {
+          const texture: ImageTexture = new Texture(bitmap)
+          texture.flipY = false
+          texture.needsUpdate = true
+          this.onLoaded(source, texture)
+        })
+      }
+    } else {
+      const loader = new TextureLoader()
+      for (const source of sources) {
+        loader.load(source.path, (texture) => this.onLoaded(source, texture))
+      }
     }
+  }
+
+  /** Same browser check three's GLTFLoader uses before trusting createImageBitmap options. */
+  private static canUseImageBitmap() {
+    if (typeof createImageBitmap === 'undefined') return false
+    const ua = navigator.userAgent
+    const safari = /^((?!chrome|android).)*safari/i.test(ua)
+    const safariVersion = safari ? Number(ua.match(/Version\/(\d+)/)?.[1] ?? 0) : -1
+    const firefoxVersion = ua.includes('Firefox') ? Number(ua.match(/Firefox\/(\d+)/)?.[1] ?? 0) : -1
+    return !(safari && safariVersion < 17) && !(firefoxVersion > -1 && firefoxVersion < 98)
   }
 
   private onLoaded(source: Source, texture: ImageTexture) {
@@ -40,6 +72,7 @@ export default class Resources extends EventEmitter {
     // texel as-is, without three's colorspace chunk, so leaving the data
     // untouched shows the sRGB image exactly as authored.
     texture.generateMipmaps = true
+    this.prepare?.(texture)
     this.items[source.name] = texture
     this.loaded++
     this.trigger('fileLoaded', [this.loaded, this.toLoad])
@@ -47,7 +80,10 @@ export default class Resources extends EventEmitter {
   }
 
   dispose() {
-    Object.values(this.items).forEach((t) => t.dispose())
+    Object.values(this.items).forEach((t) => {
+      t.dispose()
+      if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close()
+    })
     this.clear()
   }
 }

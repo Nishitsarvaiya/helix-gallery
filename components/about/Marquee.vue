@@ -25,7 +25,7 @@ function open(slug: string) {
 	<section class="marquee">
 		<div v-for="copy in 2" :key="copy" class="track" :aria-hidden="copy === 2">
 			<button v-for="(p, i) in projects" :key="p.slug" class="thumb" :class="`v${i % 4}`" @click="open(p.slug)">
-				<img :src="p.texture" :alt="p.title" loading="lazy" />
+				<img :src="p.medium" :alt="p.title" loading="lazy" decoding="async" />
 				<span class="overlay"><span>view project</span></span>
 			</button>
 		</div>
@@ -87,7 +87,7 @@ function open(slug: string) {
 	inset: 0;
 	display: grid;
 	place-items: center;
-	background: #0007;
+	background: #0007; /* darkens the PHOTO, not the page: black in both themes on purpose */
 	opacity: 0;
 	transition: opacity 0.3s ease;
 }
