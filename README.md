@@ -27,12 +27,12 @@ experience/            plain TS + Three, no Vue
   World.ts             planes, raycast hover, show/hide stagger
   ProjectPlane.ts      helix placement + uniforms
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, cursor, edgeFade, fullscreen
+  shaders/             plane, cursor, grid, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
-stores/                experience (progress + gate), ui (mode, content, audio, menu)
+stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)
-components/            ExperienceCanvas, SiteChrome, ViewSwitch, SiteMenu, SoundButton
-  home/                Loader (disabled), ProjectList, ProjectHover
+components/            ExperienceCanvas, SiteChrome, ViewSwitch, ThemeButton, SoundButton, InfoButton
+  home/                Loader, ProjectList, SpiralTitle
   project/             Card, Infos, Styleframes, Next, NextProgress
   about/               ScrollText, Marquee, Links
 pages/                 index, about, projects/[slug]
@@ -40,5 +40,17 @@ utils/transitions.ts   page transitions + Lenis hooks
 data/projects.ts       placeholder content
 ```
 
-Placeholder images and sounds are generated (gradients and synth blips). Swap in
-your own under `public/`.
+Placeholder images are under `public/projects` (1000x1600 AVIF + 512px JPG texture
+per project). UI sounds come from [button-sounds](https://buttons.joshwcomeau.com)
+by Josh W. Comeau (MIT): recorded switches, knobs and toggles, several takes per
+sound. They're grouped into four kits (keyboard, controller, desk, synth) in
+`KITS` in `plugins/audio.client.ts`; each fresh load picks one at random, never
+the previous one (kept in localStorage `helix-sound-kit`), and only that kit's
+files download. The scroll gear is `hi75-knob` in every kit. Files are
+self-hosted in `public/sounds/button-sounds/` (with the license). To use another
+sound, copy its MP3 from `node_modules/button-sounds/assets/` into that folder,
+add it to a kit, and add its peak level to `PEAK_DB`
+(`ffmpeg -i file.mp3 -af volumedetect -f null -`, the `max_volume` line) so it
+plays as loud as the rest. All sounds: the playground link above.
+
+Swap in your own files under `public/`.
