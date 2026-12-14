@@ -55,6 +55,49 @@
 	--ease-quad-in-out: cubic-bezier(0.455, 0.03, 0.515, 0.955);
 }
 
+/*
+ * Dark theme: the same tokens, inverted. `data-theme` on <html> is set before
+ * first paint by the inline script in nuxt.config.ts (saved choice, else the
+ * system preference), then toggled by ThemeButton.vue. The WebGL canvas reads
+ * --bg / --fg and is recoloured by ExperienceCanvas.vue on every switch.
+ */
+:root {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #101114;
+	--fg: #f2f2f2;
+	--fg-dim: #f2f2f233;
+	--surface: #f2f2f2;
+	--on-surface: #101114;
+}
+
+/* Theme switch reveal (ThemeButton.vue): drop the default cross-fade, the new
+   snapshot is clipped by a growing circle instead, drawn over the old one. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+	z-index: 1;
+}
+/* Theme reveal (ThemeButton.vue): the new theme shows through a radial-gradient
+   mask, solid to --reveal-solid and fading out to the rim, so the circle's edge
+   is soft. Its size/position are animated from JS (the vars are the start state,
+   before the animation takes over). Scoped to the theme switch. */
+:root.theme-reveal::view-transition-new(root) {
+	-webkit-mask-image: radial-gradient(closest-side, #000 var(--reveal-solid, 75%), transparent);
+	mask-image: radial-gradient(closest-side, #000 var(--reveal-solid, 75%), transparent);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: var(--reveal-size, 0px 0px);
+	mask-size: var(--reveal-size, 0px 0px);
+	-webkit-mask-position: var(--reveal-pos, 0 0);
+	mask-position: var(--reveal-pos, 0 0);
+}
+
 @media (max-width: 900px) {
 	:root {
 		--grid-margin: 20rem;
@@ -161,7 +204,6 @@ html.lenis body {
 		opacity 0.45s ease,
 		transform 0.45s ease;
 }
-
 
 /* Shared underline-on-hover link */
 .u-link {

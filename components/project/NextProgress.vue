@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
   height: 40vh;
   border-radius: 100rem;
   overflow: hidden;
-  background: #ffffff22;
+  background: var(--fg-dim); /* was #ffffff22: invisible on the light theme */
 }
 .fill { height: 100%; background: var(--fg); border-radius: 100rem; transform-origin: center; }
 </style>

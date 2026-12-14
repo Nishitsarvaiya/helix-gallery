@@ -24,6 +24,15 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'description', content: 'A study rebuild of a WebGL helix portfolio.' },
       ],
+      script: [
+        {
+          // Runs before first paint: pick the theme (saved choice, else the system
+          // preference) so a dark-mode visitor never sees a white flash. Keep the
+          // storage key in sync with useThemeStore in stores/ui.ts.
+          tagPosition: 'head',
+          innerHTML: `(function(){try{var t=localStorage.getItem('helix-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})()`,
+        },
+      ],
     },
   },
 

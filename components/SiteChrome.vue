@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Fixed UI that sits above every page: wordmark, view switch (home only), menu, sound. */
+/** Fixed UI that sits above every page: wordmark, view switch (home only), theme switch, menu, sound. */
 const route = useRoute()
 const onHome = computed(() => route.path === '/')
 </script>
@@ -10,6 +10,7 @@ const onHome = computed(() => route.path === '/')
     <Transition name="fade">
       <ViewSwitch v-if="onHome" />
     </Transition>
+    <ThemeButton />
     <SiteMenu />
     <SoundButton />
   </div>
