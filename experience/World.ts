@@ -24,7 +24,7 @@ export default class World {
   private staggerTimers: number[] = [];
   private tmp = new Vector3();
 
-  /** Swirling column of grains in the centre, driven by the scroll. */
+  /** Swirling column of beads in the centre, driven by the scroll. */
   column: ParticleColumn;
   /** Background grid wrapped around the helix; turns and bends with it. */
   grid: GridBackdrop;

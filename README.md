@@ -26,9 +26,10 @@ experience/            plain TS + Three, no Vue
   Controls.ts          wheel/touch physics
   World.ts             planes, raycast hover, show/hide stagger
   ProjectPlane.ts      helix placement + uniforms
-  ParticleColumn.ts    swirling column of grains in the centre, driven by the scroll
+  ParticleColumn.ts    swirling column of beads in the centre, driven by the scroll
+  FluidField.ts        invisible fluid the cursor stirs; carries the beads
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, cursor, grid, particles, edgeFade, fullscreen
+  shaders/             plane, cursor, grid, particles, fluid, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)

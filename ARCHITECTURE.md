@@ -44,7 +44,7 @@ Experience (singleton)
 ├── Resources      loads 512px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
 │   ├── ProjectPlane × (projects repeated to ≥ 18 slots)
-│   └── ParticleColumn  20,000 stone grains swirling on the helix axis, driven by the scroll; 1 draw call
+│   └── ParticleColumn  20,000 beads swirling on the helix axis, driven by the scroll; 1 draw call
 └── CursorPlane    built on 'ready'; lives in a second `overlay` scene
 ```
 
@@ -152,23 +152,31 @@ gets the canvas's MSAA.
 `World.hide()/reveal()` set targets on each plane, staggered by `(i % 4) * 30|50ms`.
 All motion in the scene is target + damped lerp, never GSAP. Interrupting is free.
 
-### Grain column (`ParticleColumn.ts`)
+### Bead column (`ParticleColumn.ts`)
 
-Thousands of grains of crushed stone swirl in the centre, in place of an axis. Scrolling carries
+Thousands of pearly beads swirl in the centre, in place of an axis. Scrolling carries
 them in the cards' screw motion, so the whole column reads as climbing or sinking.
 
-- **Stateless:** a grain's position is a formula of its start, the time and the scroll
-  offset, all in `particles.vert`. No simulation, no render targets, no per-frame upload.
+- **Stateless beads:** a position is a formula of its start, the time and the scroll
+  offset, all in `particles.vert`. Only the cursor's fluid is simulated.
 - **Swirl:** three steps through a divergence-free flow (six sines), big bends to small
   curls. The flow pattern climbs with the scroll as well, so whole wisps rise or sink.
-- **Scroll response:** some grains follow the cards closely and others lag, scroll speed
-  stirs the column up (fast) and it settles (slowly), and grains stretch into streaks.
-- **Roughness** (`ROUGH`): grains sit off their ideal spot, a density field tears gaps
+- **Scroll response:** some beads follow the cards closely and others lag, scroll speed
+  stirs the column up (fast) and it settles (slowly), and beads stretch into streaks.
+- **Roughness** (`ROUGH`): beads sit off their ideal spot, a density field tears gaps
   and leaves clumps, and everything rattles while scrolling.
-- **Look:** each point is drawn as a stone cut by a few random planes (`particles.frag`):
-  flat matte faces, hard light, speckle, no shine. Volume comes from shading the column
-  as one shape (lit from the upper left, dark inside), not from shadow maps.
-- **Colour:** monochrome; each grain has its own grey, from a range per theme (`TONES_*`).
+- **Streams:** `ORBITERS` of the beads ride three outer ribbons at the cards' own pitch;
+  the column itself winds around its axis while scrolling, and a few stragglers lag.
+- **Cursor** (`FluidField.ts`, `fluid.frag`): the mouse stirs a small "stable fluids"
+  simulation (~170 x 96 cells, sleeps when still). Its currents feed a displacement field
+  that eases toward the flow at 7% per frame; each bead reads it at its home position on
+  screen, so beads are carried off, swirl, and drift back. Mouse only.
+- **Look:** each point is shaded as a ball (`particles.frag`) with a procedural pearly
+  sheen that rocks gently (`pearl()`, blended as soft light), and a few glint white.
+  Volume comes from shading the column as one shape, not from shadow maps.
+- **Colour:** a ramp per theme (`COLORS_*`): the site's greys, with cluster hearts in
+  `--accent`. The
+  cluster pattern is fixed to the column, so blooms travel with the scroll.
 - `particles.vert` repeats `plane.vert`'s column curve: **change it in both files**.
 
 ### Theme (light / dark)
@@ -177,7 +185,7 @@ Tokens in `main.css` are inverted under `:root[data-theme='dark']`. An inline sc
 in `nuxt.config.ts` sets `data-theme` before first paint (saved choice in
 localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vue`
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
-`experience.setColors()` with the new `--fg` (the grain column only reads light/dark from it). The canvas is
+`experience.setColors()` with the new `--fg` (the bead column only reads light/dark from it). The canvas is
 transparent, so the background is plain CSS and switches with the page; the grid
 takes `--fg` as its line colour. The card photos don't change.
 
@@ -208,7 +216,7 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 2. **Pause, don't hide.** Off the home page the loop is *cancelled* (`Time.pause()`)
    500ms after leaving, which is just enough for the hide animation. Zero GPU/JS cost
    while reading a project.
-3. **Tiny scene.** 21 cards + 1 cursor card + 1 grain column + 1 grid, one shared `PlaneGeometry` for the cards,
+3. **Tiny scene.** 21 cards + 1 cursor card + 1 bead column + 1 grid, one shared `PlaneGeometry` for the cards,
    one shader program for them (21 materials with identical source share the compiled
    program), no lights, no shadows, no tone mapping, no stencil.
 4. **Small textures, decoded off-thread.** 512px JPGs for the GPU, decoded with

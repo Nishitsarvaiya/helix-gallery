@@ -1,11 +1,11 @@
-// The grain column's motion, all of it. See ParticleColumn.ts (defines, uniforms).
+// The bead column: where every bead is, how big, and its colour. See ParticleColumn.ts (defines, uniforms).
 
 #define SPAN 8.0        // height of the column; taller than the view, so the wrap is off-screen
 #define SHAPE_FOLLOW 0.8 // how much of the spiral's climb the swirls themselves take
 #define DRAG 0.8        // sideways drag while scrolling; the cards' is 2.0 (plane.vert)
 
 // position = start: (angle, height 0..1, radius)
-attribute vec3 aRandom; // size, how closely it follows the scroll, shade of grey
+attribute vec4 aRandom; // size, how closely it follows the scroll, colour, stream (0 = column, 1..3)
 
 uniform float uTime;
 uniform float uScrollOffset;
@@ -13,13 +13,14 @@ uniform float uScrollSpeed;
 uniform float uStir;
 uniform float uShown;
 uniform float uViewHeight;
-uniform vec2 uTones; // darkest and lightest grey
+uniform sampler2D uFluid; // the cursor's currents: displacement in screen heights
+uniform float uClock;    // seconds; for twinkling, unlike uTime it isn't slowed down
+uniform vec3 uRamp[5];   // colours from the sparse outside to the heart of a cluster
 
-varying float vTone;     // this grain's grey
+varying vec3 vColor;
 varying float vShade;    // light reaching this grain, 0..1
 varying vec2 vAxis;      // direction of its streak on screen
-varying float vPixels;   // radius on screen
-varying float vSeed;     // 0..1, different per grain
+varying vec4 vRandom;
 varying float vSpin;     // how far it has tumbled, radians
 varying vec2 vShape;     // (grain radius, half streak length) as shares of the sprite
 
@@ -35,21 +36,36 @@ vec3 turn(vec3 p, float angle) {
   return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
 }
 
-vec4 toClip(vec3 world) {
+vec4 toView(vec3 world) {
   vec4 view = viewMatrix * vec4(world, 1.0);
   view.x += world.y * world.y * 0.05 + uScrollSpeed * DRAG; // same column curve as plane.vert
-  return projectionMatrix * view;
+  return view;
 }
 
 void main() {
   // --- Where the scroll has carried it: the cards' screw motion (turn + climb) ---
-  // Some grains keep up with the cards, others lag, so the column shears as it moves.
+  // Some beads keep up with the cards, others lag, so the column shears as it moves.
   float follow = mix(0.6, 1.0, aRandom.y);
   float angle = position.x - uScrollOffset * ANGLE_GAP * follow + uTime * 0.6;
   float y = position.y * SPAN - uScrollOffset * VERTICAL_GAP * follow + uTime * 0.25;
   y = mod(y, SPAN) - SPAN * 0.5;
   float radius = position.z * mix(0.4, 1.0, uShown) * (1.0 + 0.35 * uStir);
+
+  if (aRandom.w > 0.5) {
+    // Outer streams: three ribbons at the cards' own pitch, so beads climb alongside the
+    // cards. `angle` only spreads them across the ribbon.
+    angle = aRandom.w * 2.0944 + y * (ANGLE_GAP / VERTICAL_GAP) + uTime * 0.8
+      + 0.35 * sin(position.x) + 0.2 * sin(uTime * 2.0 + position.x * 3.0);
+    y += 0.12 * cos(position.x);
+  }
   vec3 start = vec3(cos(angle) * radius, y, sin(angle) * radius);
+
+  // The column winds around its axis like a loose rope. The winding travels with the
+  // scroll, opens up while you scroll and relaxes when you stop.
+  float wind = y * 1.5 + uScrollOffset * ANGLE_GAP * 0.5 + length(start.xz) * 1.5 + uTime;
+  start.xz += vec2(cos(wind), sin(wind)) * SPIRAL * (0.35 + 0.65 * uStir) * uShown * (aRandom.w > 0.5 ? 0.4 : 1.0);
+  // A few stragglers trail far behind the rest, then catch up.
+  start.y += clamp(uScrollSpeed * 3.0, -1.0, 1.0) * pow(aRandom.y, 10.0);
 
   // --- Swirl: follow the flow in three steps, big bends to small curls ---
   // The flow pattern climbs with the scroll too, so you see whole wisps rise or sink.
@@ -61,7 +77,7 @@ void main() {
   p += flow((p + climb).zxy * 10.0 + uTime * 1.3) * 0.028 * amount;
 
   // --- Roughness: break up what the flow leaves too smooth ---
-  // Every grain sits off its ideal spot. Cubed, so most barely move and a few flake
+  // Every bead sits off its ideal spot. Cubed, so most barely move and a few flake
   // well away from the edge.
   vec3 random = fract(aRandom.yzx * vec3(91.7, 57.3, 73.1)) * 2.0 - 1.0;
   p += random * random * random * 0.16 * ROUGH;
@@ -74,23 +90,33 @@ void main() {
   float density = dot(sin(q * 6.3 + 1.7), cos(q.yzx * 4.9)) + 0.6 * dot(sin(q.zxy * 13.0), cos(q.yzx * 11.0));
   float keep = mix(1.0, smoothstep(-0.9, 0.5, density + random.x * 0.9), min(ROUGH, 1.0));
 
-  vec4 clip = toClip(p);
+  // --- Cursor: carried by the current at its spot on screen; dust a little further ---
+  vec4 view = toView(p);
+  vec4 home = projectionMatrix * view;
+  vec2 current = texture2D(uFluid, home.xy / home.w * 0.5 + 0.5).xy * FLUID * mix(1.25, 0.75, aRandom.x);
+  current /= 1.0 + 1.5 * length(current);                    // a violent swipe levels off
+  float screenHeight = 2.0 * -view.z / projectionMatrix[1][1]; // in world units, at this depth
+  vec3 carried = vec3(current, random.z * length(current) * 0.4) * screenHeight * uShown;
+  view.xyz += carried;
+  vec4 clip = projectionMatrix * view;
   gl_Position = clip;
 
-  // --- Size: mostly dust, some grains, a few chunks ---
-  float size = SIZE * (0.0045 + 0.011 * pow(aRandom.x, 3.0) + 0.026 * pow(aRandom.x, 28.0)) * smoothstep(0.0, 0.6, uShown);
+  // --- Size: small beads of fairly even size, a few larger; each one breathes a little ---
+  float size = SIZE * (0.006 + 0.01 * aRandom.x + 0.014 * pow(aRandom.x, 16.0)) * smoothstep(0.0, 0.6, uShown);
+  size *= 1.0 + 0.15 * sin(uClock * 3.0 + aRandom.y * 20.0);
   float toPixels = 0.5 * uViewHeight;
   float ball = max(size * projectionMatrix[1][1] * toPixels / clip.w, 0.75) * mix(0.5, 1.0, keep);
   if (keep < 0.12) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // in a gap: off-screen, costs nothing
-  vPixels = ball;
-  vSeed = fract(aRandom.x * 37.7 + aRandom.y * 11.3);
-  vSpin = vSeed * 6.28318 + uScrollOffset * random.y * 2.5; // tumbles as you scroll
+  vRandom = aRandom;
+  vSpin = random.z * 0.6 + uScrollOffset * random.y * 2.5; // tumbles as you scroll
 
   // --- Streak: how far it moved on screen over the last STREAK frames ---
   float moved = uScrollSpeed * follow * STREAK;
   vec3 before = turn(p, moved * ANGLE_GAP);
   before.y += moved * VERTICAL_GAP;
-  vec4 clipBefore = toClip(before);
+  vec4 viewBefore = toView(before);
+  viewBefore.xyz += carried;
+  vec4 clipBefore = projectionMatrix * viewBefore;
   vec2 streak = (clip.xy / clip.w - clipBefore.xy / clipBefore.w) * toPixels;
   streak.x *= projectionMatrix[1][1] / projectionMatrix[0][0]; // aspect
   float len = length(streak);
@@ -106,8 +132,23 @@ void main() {
   vec3 outward = normalize(vec3(p.x, (p.y - start.y) * 1.5, p.z) + 1e-4);
   float lit = 0.5 + 0.5 * dot(outward, normalize(vec3(-0.5, 0.6, 0.62)));
   float depth = smoothstep(0.05, 0.42, length(p.xz)); // 0 deep inside, 1 at the surface
-  // Each grain catches a bit more or less, so the shadow's edge is gritty, not a gradient.
-  vShade = smoothstep(0.3, 0.68, lit + random.z * 0.16) * mix(0.3, 1.0, depth);
+  // Gentle: the beads' own sheen and colour do most of the work.
+  vShade = mix(0.5, 1.0, smoothstep(0.1, 0.75, lit)) * mix(0.55, 1.0, depth);
+  vShade *= mix(1.0, 0.65, smoothstep(7.6, 9.4, clip.w)); // farther = dimmer (the axis is at 8)
 
-  vTone = mix(uTones.x, uTones.y, aRandom.z);
+  // --- Colour: clusters: accent-coloured hearts in a cloud of greys ---
+  // The cluster pattern is fixed to the column, so whole blooms rise and sink with the
+  // scroll. Each bead strays a little, which keeps the colours mixed instead of banded.
+  vec3 c = p + climb;
+  float bloom = sin(c.y * 2.1 + 1.3 * sin(c.x * 2.6 + 0.8)) + 0.7 * sin(c.y * 3.7 + c.z * 3.1 + 2.0) + 0.4 * sin(c.x * 6.0 - c.y * 5.0);
+  float heat = 0.4 + 0.25 * bloom + 0.3 * (aRandom.z - 0.5);
+  heat -= 0.45 * smoothstep(0.45, 1.3, length(start.xz)); // cooler away from the column
+  heat = clamp(heat, 0.0, 0.999) * 4.0;
+  int step0 = int(floor(heat));
+  vec3 from = uRamp[0];
+  vec3 to = uRamp[1];
+  if (step0 == 1) { from = uRamp[1]; to = uRamp[2]; }
+  else if (step0 == 2) { from = uRamp[2]; to = uRamp[3]; }
+  else if (step0 == 3) { from = uRamp[3]; to = uRamp[4]; }
+  vColor = mix(from, to, fract(heat)) * mix(0.75, 1.15, fract(aRandom.z * 17.3));
 }
