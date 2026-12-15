@@ -26,8 +26,10 @@ experience/            plain TS + Three, no Vue
   Controls.ts          wheel/touch physics
   World.ts             planes, raycast hover, show/hide stagger
   ProjectPlane.ts      helix placement + uniforms
+  Stem.ts              dark glass double helix in the centre + particles
+  stemGeometry.ts      geometry for both
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, cursor, grid, edgeFade, fullscreen
+  shaders/             plane, cursor, grid, stem, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)

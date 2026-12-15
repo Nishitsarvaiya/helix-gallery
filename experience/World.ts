@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Line, LineBasicMaterial, PlaneGeometry, Raycaster, Vector3 } from 'three';
+import { PlaneGeometry, Raycaster, Vector3 } from 'three';
 import ProjectPlane from './ProjectPlane';
 import GridBackdrop from './GridBackdrop';
-import { damp, lerp } from './utils/math';
+import Stem from './Stem';
 import type Experience from './Experience';
 import type { Project } from '~/data/projects';
 
@@ -24,38 +24,10 @@ export default class World {
   private staggerTimers: number[] = [];
   private tmp = new Vector3();
 
-  /**
-   * The helix's central axis, drawn as a thin vertical line (x = 0, z = 0).
-   * It's in the 3D scene, not the DOM, so it sits INSIDE the spiral: cards in
-   * front of it cover it, and it runs over the blurred cards behind. It fades
-   * in and out with the cards, and the edge-fade pass softens its ends.
-   *
-   * While you scroll it SPLITS INTO TWO and coils into a double spring: it's drawn
-   * as two strands, each point pushed off the axis on a small circle,
-   * `angle = y * COIL_FREQ + phase`, the second strand half a turn (π) round from
-   * the first, like a double helix. The radius follows the scroll speed. At rest
-   * it eases back to 0, both strands lie on the axis and read as ONE line; the
-   * second strand fades in as they separate (STRAND_FADE), so the overlap never
-   * looks doubled. Handedness follows the scroll direction, and the phase turns
-   * with the cards, so the spring spins with the spiral.
-   */
-  /** Axis line on/off. Hidden for now: the strands aren't drawn or updated. */
-  static readonly AXIS_ENABLED = false;
-  static readonly AXIS_OPACITY = 0.35;
-  static readonly AXIS_HALF_LENGTH = 12;   // world units above and below the centre
-  static readonly AXIS_SEGMENTS = 400;     // enough points for a smooth coil
-  static readonly COIL_FREQ = Math.PI * 2; // radians per world unit = 1 turn per unit
-  static readonly COIL_STRENGTH = 3;       // scroll speed -> coil radius (was 2)
-  static readonly COIL_MAX = 0.3;          // never wider than this (world units)
-  static readonly COIL_EASE = 0.12;        // how fast the radius follows the speed
-  static readonly STRAND_FADE = 0.06;      // coil radius at which strand 2 is fully shown
-  /** The two strands of the axis: [main, second]. See the comment above. */
-  private strands: Line<BufferGeometry, LineBasicMaterial>[] = [];
+  /** Glass double helix in the centre, with particles around it. */
+  stem: Stem;
   /** Background grid wrapped around the helix; turns and bends with it. */
   grid: GridBackdrop;
-  private strandPositions: Float32Array[] = [];
-  private coilRadius = 0;
-  private coilStraight = true; // skip rewriting the points while the line is straight
 
   /**
    * Gear sound: the spiral is treated as a ratchet wheel with GEAR_TEETH_PER_CARD
@@ -86,34 +58,7 @@ export default class World {
       this.planes.push(new ProjectPlane(experience, i, project, slots.length, this.geometry, texture));
     });
 
-    // Colour-space: like the edge-fade fill (see Experience.ts), the scene is
-    // drawn into a linear render target and the post pass outputs raw values,
-    // so the colour has to be given as sRGB numbers to look like the CSS one.
-    // Points are rewritten every frame while coiled, hence DynamicDrawUsage.
-    for (let k = 0; k < 2; k++) {
-      const positions = new Float32Array((World.AXIS_SEGMENTS + 1) * 3);
-      for (let i = 0; i <= World.AXIS_SEGMENTS; i++) {
-        positions[i * 3 + 1] = -World.AXIS_HALF_LENGTH + (i / World.AXIS_SEGMENTS) * World.AXIS_HALF_LENGTH * 2;
-      }
-      const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage));
-      const strand = new Line(
-        geometry,
-        new LineBasicMaterial({
-          color: new Color(experience.fgColor).convertLinearToSRGB(), // CSS --fg; follows the theme
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-        }),
-      );
-      // The points move every frame; the line always spans the view, so don't cull it
-      // (its bounding sphere would otherwise be from the straight line).
-      strand.frustumCulled = false;
-      experience.scene.add(strand);
-      this.strands.push(strand);
-      this.strandPositions.push(positions);
-    }
-
+    this.stem = new Stem(experience, this.planes.length);
     this.grid = new GridBackdrop(experience);
 
     // Start on the current tooth, so building the world doesn't click.
@@ -235,19 +180,12 @@ export default class World {
     for (const p of this.planes) p.update();
     this.updateCentered();
 
-    // Axis fades with the cards: fully shown when they're all revealed, gone when collapsed.
+    // 1 = every card revealed, 0 = all collapsed (list view).
     let hidden = 0;
     for (const p of this.planes) hidden += p.hiddenProgress;
     const shown = 1 - hidden / this.planes.length;
-    const visible = World.AXIS_ENABLED && shown > 0.01;
-    if (visible) this.updateCoil();
-    // Strand 2 only shows once the strands have separated (see the class comment).
-    const split = Math.min(this.coilRadius / World.STRAND_FADE, 1);
-    this.strands.forEach((strand, k) => {
-      strand.material.opacity = World.AXIS_OPACITY * shown * (k === 0 ? 1 : split * split * (3 - 2 * split));
-      strand.visible = visible && (k === 0 || split > 0.001);
-    });
     const { scrollOffset, velocity } = this.experience.controls;
+    this.stem.update(this.planes, scrollOffset, velocity, shown, this.centered);
     this.grid.update(scrollOffset, velocity, shown);
     this.updateGear(shown > 0.5);
   }
@@ -264,36 +202,10 @@ export default class World {
     this.experience.logics.trigger('gearTick', [Math.abs(velocity)]);
   }
 
-  /** Theme switch (Experience.setColors). Same sRGB-numbers rule as in the constructor. */
-  setAxisColor(fg: string) {
-    for (const strand of this.strands) strand.material.color.set(fg).convertLinearToSRGB();
+  /** Theme switch (Experience.setColors). */
+  setColor(fg: string) {
+    this.stem.setColor(fg);
     this.grid.setColor(fg);
-  }
-
-  private updateCoil() {
-    const { velocity, scrollOffset } = this.experience.controls;
-    const target = Math.min(Math.abs(velocity) * World.COIL_STRENGTH, World.COIL_MAX);
-    this.coilRadius = lerp(this.coilRadius, target, damp(World.COIL_EASE, this.experience.time.delta, 0.06));
-
-    const straight = this.coilRadius < 1e-4;
-    if (straight && this.coilStraight) return; // already straight, nothing to write
-    this.coilStraight = straight;
-
-    const r = straight ? 0 : this.coilRadius;
-    const hand = velocity < 0 ? -1 : 1;
-    // Turn with the cards: a card's angle is (index - scrollOffset) * ANGLE_GAP.
-    const phase = -scrollOffset * ProjectPlane.ANGLE_GAP;
-    this.strands.forEach((strand, k) => {
-      const pos = this.strandPositions[k]!;
-      const offset = k * Math.PI; // strand 2 sits half a turn round: a double helix
-      for (let i = 0; i <= World.AXIS_SEGMENTS; i++) {
-        const y = pos[i * 3 + 1]!;
-        const a = hand * y * World.COIL_FREQ + phase + offset;
-        pos[i * 3] = Math.cos(a) * r;
-        pos[i * 3 + 2] = Math.sin(a) * r;
-      }
-      (strand.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    });
   }
 
   destroy() {
@@ -302,11 +214,7 @@ export default class World {
     this.experience.controls.off('tap', this.onTap);
     this.planes.forEach((p) => p.dispose());
     this.geometry.dispose();
-    for (const strand of this.strands) {
-      strand.geometry.dispose();
-      strand.material.dispose();
-      this.experience.scene.remove(strand);
-    }
+    this.stem.dispose();
     this.grid.dispose();
   }
 }

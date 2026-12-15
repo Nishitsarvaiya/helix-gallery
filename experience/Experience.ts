@@ -51,7 +51,7 @@ export default class Experience {
   world: World | null = null
   cursor: CursorPlane | null = null
   isActive = true
-  /** Current page text colour (CSS --fg). Used by World for the axis line. */
+  /** Current page text colour (CSS --fg). Used by the glass helix and the grid. */
   fgColor = '#101114'
 
   static get(): Experience | null {
@@ -77,7 +77,7 @@ export default class Experience {
     this.camera = new Camera(this)
     // The canvas is transparent (Renderer.ts) and the edges fade to transparent
     // (edgeFade.frag), so the scene no longer needs the page's bg colour at all:
-    // the page itself shows through. Only --fg is used (the axis line, World.ts).
+    // the page itself shows through. Only --fg is used (the glass helix and the grid).
     this.fgColor = colors.fg
     this.renderer = new Renderer(this)
     this.postprocessing = new PostProcessing(this)
@@ -98,12 +98,12 @@ export default class Experience {
 
   /**
    * Theme switch: recolour what in the scene copies a page colour. With the
-   * transparent canvas that's only the axis line (--fg); the background is the
+   * transparent canvas that's only the glass helix and the grid (--fg); the background is the
    * page itself. The cards are photos and don't change.
    */
   setColors({ fg }: { fg: string }) {
     this.fgColor = fg
-    this.world?.setAxisColor(fg)
+    this.world?.setColor(fg)
     // Draw NOW rather than on the next tick: the theme switch's view transition
     // snapshots the page right after the DOM update, and the canvas must already
     // show the new colours in that snapshot.
@@ -115,6 +115,7 @@ export default class Experience {
     this.renderer.resize()
     this.postprocessing.resize()
     this.world?.grid.resize()
+    this.world?.stem.resize()
   }
 
   private update = () => {

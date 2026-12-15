@@ -44,7 +44,7 @@ Experience (singleton)
 ├── Resources      loads 512px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
 │   ├── ProjectPlane × (projects repeated to ≥ 18 slots)
-│   └── axis line  two Line strands on the helix axis: one straight line at rest, splits into a double-helix spring with scroll speed, fades with the cards
+│   └── Stem       dark glass double helix + particles; 3 draw calls
 └── CursorPlane    built on 'ready'; lives in a second `overlay` scene
 ```
 
@@ -152,15 +152,34 @@ gets the canvas's MSAA.
 `World.hide()/reveal()` set targets on each plane, staggered by `(i % 4) * 30|50ms`.
 All motion in the scene is target + damped lerp, never GSAP. Interrupting is free.
 
+### Stem (`Stem.ts`, `stemGeometry.ts`)
+
+A double helix of dark polished glass in the centre, locked to the cards, so scrolling
+reads as the whole thing climbing or sinking. Motes orbit it.
+
+- **Helix:** one "joint" (a piece of both strands, two rungs) instanced per card; 3
+  floats per card uploaded per frame, nothing in list view. `stem.vert` repeats
+  `plane.vert`'s column curve: **change it in both files**.
+- **Colour is reflection.** The glass is nearly black. It mirrors a small procedural
+  studio (a cool key light, magenta, teal and violet; `studio()` in `stem.frag`) plus the
+  centred project's photo, blurred through its mipmaps, so the helix takes on the colours
+  of the work. The photo cross-fades as the centre changes; the motes sample it too.
+  Gentle ripples in the normals break up the stripes an even tube would show.
+- **Fused:** drawn depth-only first, then in colour, so only the nearest surface shows
+  and a rung never looks like a tube stuck inside a strand.
+- **Particles:** orbits computed in `stemParticles.vert`; they stop drifting with
+  `prefers-reduced-motion`.
+- **Order:** transparent, at the origin: sorted after the far cards, before the near ones.
+
 ### Theme (light / dark)
 
 Tokens in `main.css` are inverted under `:root[data-theme='dark']`. An inline script
 in `nuxt.config.ts` sets `data-theme` before first paint (saved choice in
 localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vue`
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
-`experience.setColors()` with the new `--fg` for the axis line. The canvas is
+`experience.setColors()` with the new `--fg` (the helix only reads light/dark from it). The canvas is
 transparent, so the background is plain CSS and switches with the page; the grid
-takes `--fg` like the axis. The card photos don't change.
+takes `--fg` as its line colour. The card photos don't change.
 
 The switch itself is a View Transition revealed as a **feathered circle** from the
 button (1.4 s, sine-like in-out): `::view-transition-new(root)` gets a radial-gradient
@@ -189,7 +208,7 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 2. **Pause, don't hide.** Off the home page the loop is *cancelled* (`Time.pause()`)
    500ms after leaving, which is just enough for the hide animation. Zero GPU/JS cost
    while reading a project.
-3. **Tiny scene.** 21 cards + 1 cursor card + 2 axis strands + 1 grid, one shared `PlaneGeometry` for the cards,
+3. **Tiny scene.** 21 cards + 1 cursor card + 1 helix + 1 particle cloud + 1 grid, one shared `PlaneGeometry` for the cards,
    one shader program for them (21 materials with identical source share the compiled
    program), no lights, no shadows, no tone mapping, no stencil.
 4. **Small textures, decoded off-thread.** 512px JPGs for the GPU, decoded with

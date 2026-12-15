@@ -87,7 +87,7 @@ export default class GridBackdrop extends Mesh<CylinderGeometry, ShaderMaterial>
     u.uOpacity!.value = GridBackdrop.OPACITY * (0.4 + 0.6 * shown)
   }
 
-  /** Theme switch. sRGB numbers, like the axis line (see World.setAxisColor). */
+  /** Theme switch. sRGB numbers: the scene target is linear and the post pass outputs raw values. */
   setColor(fg: string) {
     ;(this.material.uniforms.uColor!.value as Color).set(fg).convertLinearToSRGB()
   }
