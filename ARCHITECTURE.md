@@ -44,7 +44,7 @@ Experience (singleton)
 ├── Resources      loads 512px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
 │   ├── ProjectPlane × (projects repeated to ≥ 18 slots)
-│   └── axis line  two Line strands on the helix axis: one straight line at rest, splits into a double-helix spring with scroll speed, fades with the cards
+│   └── ParticleColumn  20,000 stone grains swirling on the helix axis, driven by the scroll; 1 draw call
 └── CursorPlane    built on 'ready'; lives in a second `overlay` scene
 ```
 
@@ -152,15 +152,34 @@ gets the canvas's MSAA.
 `World.hide()/reveal()` set targets on each plane, staggered by `(i % 4) * 30|50ms`.
 All motion in the scene is target + damped lerp, never GSAP. Interrupting is free.
 
+### Grain column (`ParticleColumn.ts`)
+
+Thousands of grains of crushed stone swirl in the centre, in place of an axis. Scrolling carries
+them in the cards' screw motion, so the whole column reads as climbing or sinking.
+
+- **Stateless:** a grain's position is a formula of its start, the time and the scroll
+  offset, all in `particles.vert`. No simulation, no render targets, no per-frame upload.
+- **Swirl:** three steps through a divergence-free flow (six sines), big bends to small
+  curls. The flow pattern climbs with the scroll as well, so whole wisps rise or sink.
+- **Scroll response:** some grains follow the cards closely and others lag, scroll speed
+  stirs the column up (fast) and it settles (slowly), and grains stretch into streaks.
+- **Roughness** (`ROUGH`): grains sit off their ideal spot, a density field tears gaps
+  and leaves clumps, and everything rattles while scrolling.
+- **Look:** each point is drawn as a stone cut by a few random planes (`particles.frag`):
+  flat matte faces, hard light, speckle, no shine. Volume comes from shading the column
+  as one shape (lit from the upper left, dark inside), not from shadow maps.
+- **Colour:** monochrome; each grain has its own grey, from a range per theme (`TONES_*`).
+- `particles.vert` repeats `plane.vert`'s column curve: **change it in both files**.
+
 ### Theme (light / dark)
 
 Tokens in `main.css` are inverted under `:root[data-theme='dark']`. An inline script
 in `nuxt.config.ts` sets `data-theme` before first paint (saved choice in
 localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vue`
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
-`experience.setColors()` with the new `--fg` for the axis line. The canvas is
+`experience.setColors()` with the new `--fg` (the grain column only reads light/dark from it). The canvas is
 transparent, so the background is plain CSS and switches with the page; the grid
-takes `--fg` like the axis. The card photos don't change.
+takes `--fg` as its line colour. The card photos don't change.
 
 The switch itself is a View Transition revealed as a **feathered circle** from the
 button (1.4 s, sine-like in-out): `::view-transition-new(root)` gets a radial-gradient
@@ -189,7 +208,7 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 2. **Pause, don't hide.** Off the home page the loop is *cancelled* (`Time.pause()`)
    500ms after leaving, which is just enough for the hide animation. Zero GPU/JS cost
    while reading a project.
-3. **Tiny scene.** 21 cards + 1 cursor card + 2 axis strands + 1 grid, one shared `PlaneGeometry` for the cards,
+3. **Tiny scene.** 21 cards + 1 cursor card + 1 grain column + 1 grid, one shared `PlaneGeometry` for the cards,
    one shader program for them (21 materials with identical source share the compiled
    program), no lights, no shadows, no tone mapping, no stencil.
 4. **Small textures, decoded off-thread.** 512px JPGs for the GPU, decoded with
