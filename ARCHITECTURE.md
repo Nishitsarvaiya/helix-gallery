@@ -10,6 +10,7 @@ Mechanics and constants match; content, type, colour and layout are placeholders
 app.vue
 ├── <ExperienceCanvas>   ← ONE WebGL canvas, outside <NuxtPage>, never unmounted
 ├── <SiteChrome>         ← fixed UI: wordmark; sound, theme + info (About) buttons top right; spiral/list switch bottom right
+├── <CartoonCursor>      ← cartoon hand in place of the native cursor (mouse only)
 └── <NuxtPage>           ← DOM pages, cross-fade with page transitions
      ├── /               Loader (sound gate) + ProjectList + bottom-left SpiralTitle
      ├── /projects/:slug Card (hero, infos, styleframes) + Next (sticky, wheel gesture)
@@ -170,8 +171,15 @@ cleanup from removing the mask class the second one needs.
 
 **Buttons** use the `.u-squircle` utility (`main.css`): `border-radius: 9999px` plus
 `corner-shape: squircle`. Browsers with `corner-shape` draw superellipse corners; the
-rest fall back to a plain fully-rounded button from the same rule. The small masks are scaled up to the viewport, which is
-what makes the blob edges soft.
+rest fall back to a plain fully-rounded button from the same rule.
+
+**Cursor** (`CartoonCursor.vue`): two inline SVG hands, pointing by default and
+thumbs-up over anything clickable; the finger/thumb tip is the click point. It follows
+`pointermove` with no easing; only the tilt, the swap and the press squash animate, all
+pivoting on that tip. `html.has-cursor` hides the native
+cursor. Links and buttons are matched with `closest()`; other clickable elements need
+`data-clickable`. On the canvas it reads the inline cursor `World.ts` sets for a
+hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 
 ## 3. Why it's fast (this is the list worth keeping)
 

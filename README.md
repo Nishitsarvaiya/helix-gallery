@@ -31,7 +31,7 @@ experience/            plain TS + Three, no Vue
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)
-components/            ExperienceCanvas, SiteChrome, ViewSwitch, ThemeButton, SoundButton, InfoButton
+components/            ExperienceCanvas, CartoonCursor, SiteChrome, ViewSwitch, ThemeButton, SoundButton, InfoButton
   home/                Loader, ProjectList, SpiralTitle
   project/             Card, Infos, Styleframes, Next, NextProgress
   about/               ScrollText, Marquee, Links

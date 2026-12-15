@@ -14,5 +14,7 @@
     <SiteChrome />
 
     <NuxtPage />
+
+    <CartoonCursor />
   </div>
 </template>

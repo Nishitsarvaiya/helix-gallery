@@ -98,6 +98,24 @@
 	mask-position: var(--reveal-pos, 0 0);
 }
 
+/* Cartoon cursor (CartoonCursor.vue): hide the native one (!important also beats
+   the inline cursor World.ts sets on the canvas), and keep the hand live, above
+   the theme reveal, instead of frozen in its snapshot. */
+html.has-cursor,
+html.has-cursor * {
+	cursor: none !important;
+}
+::view-transition-group(cursor) {
+	animation: none;
+	z-index: 2;
+}
+::view-transition-old(cursor) {
+	display: none;
+}
+::view-transition-new(cursor) {
+	animation: none;
+}
+
 @media (max-width: 900px) {
 	:root {
 		--grid-margin: 20rem;
