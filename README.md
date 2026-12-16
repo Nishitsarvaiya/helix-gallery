@@ -27,9 +27,14 @@ experience/            plain TS + Three, no Vue
   World.ts             planes, raycast hover, show/hide stagger
   ProjectPlane.ts      helix placement + uniforms
   ParticleColumn.ts    swirling column of beads in the centre, driven by the scroll
+  FluidSolver.ts       the 2D fluid both simulations below are built on
   FluidField.ts        invisible fluid the cursor stirs; carries the beads
+  FogField.ts          the fog's physics, stirred by the cards
+  CardGrains.ts        the cards' pixels, swept off by the clouds' currents
+  Fog.ts               draws the clouds (or fog) around the spiral
+  noiseVolume.ts       3D noise for the clouds
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, cursor, grid, particles, fluid, edgeFade, fullscreen
+  shaders/             plane, grains, grainsSim, cursor, grid, particles, fluid, fogSim, fog, clouds, noise3d, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)

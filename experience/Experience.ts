@@ -116,6 +116,8 @@ export default class Experience {
     this.postprocessing.resize()
     this.world?.grid.resize()
     this.world?.column.resize()
+    this.world?.fog.resize()
+    this.world?.cardGrains.resize()
   }
 
   private update = () => {

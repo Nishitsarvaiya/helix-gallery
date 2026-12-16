@@ -1,3 +1,4 @@
+import { Color, DepthTexture, Vector2 } from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
@@ -6,7 +7,7 @@ import fragmentShader from './shaders/edgeFade.frag?raw'
 import type Experience from './Experience'
 
 /**
- * One pass only: fade the top and bottom of the frame to TRANSPARENT, so the
+ * One pass only: add the fog (Fog.ts), then fade the top and bottom of the frame to TRANSPARENT, so the
  * cards dissolve into whatever is behind the canvas (the page colour).
  *
  * The original calls this "noisePass", but there's no noise in it; it's this
@@ -30,10 +31,23 @@ export default class PostProcessing {
     this.fadePass = new ShaderPass({
       uniforms: {
         tDiffuse: { value: null },
+        tDepth: { value: null },
+        tFogLight: { value: null },
+        tFogAlpha: { value: null },
+        uFog: { value: 0 }, // 0 = skip the fog
+        uFogShadow: { value: new Color() },
+        uFogLit: { value: new Color() },
+        uView: { value: new Vector2() },
+        uDrag: { value: 0 },
+        uNearFar: { value: new Vector2(camera.instance.near, camera.instance.far) },
       },
       vertexShader,
       fragmentShader,
     })
+    // Keep the depth, so the fog knows what's in front of it. On both targets: the
+    // composer swaps them every frame. three resizes these along with their target.
+    this.composer.renderTarget1.depthTexture = new DepthTexture(1, 1)
+    this.composer.renderTarget2.depthTexture = new DepthTexture(1, 1)
     this.composer.addPass(this.renderPass)
     this.composer.addPass(this.fadePass)
     // The transparent clear survives the chain: RenderPass clears its target with
@@ -49,6 +63,18 @@ export default class PostProcessing {
   }
 
   render() {
+    const fog = this.experience.world?.fog
+    const u = this.fadePass.uniforms
+    u.uFog!.value = fog?.amount ?? 0
+    if (fog) {
+      u.tDepth!.value = this.composer.readBuffer.depthTexture // the one RenderPass draws to
+      u.tFogLight!.value = fog.layers[0]
+      u.tFogAlpha!.value = fog.layers[1]
+      u.uFogShadow!.value.copy(fog.shadow)
+      u.uFogLit!.value.copy(fog.lit)
+      u.uView!.value.copy(fog.view)
+      u.uDrag!.value = fog.drag
+    }
     this.composer.render()
   }
 

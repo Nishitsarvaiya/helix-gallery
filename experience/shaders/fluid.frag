@@ -1,5 +1,5 @@
-// The steps of the cursor fluid, one program each (FluidField.ts defines which).
-// Flow is in screen heights per second.
+// The steps of a fluid, one program each (FluidSolver.ts; STIR and EASE: FluidField.ts).
+// Flow is in grid heights per second; for the cursor's fluid that's screen heights.
 
 uniform sampler2D uFlow;   // the flow (or, in PRESSURE, last step's pressure)
 uniform sampler2D uOther;

@@ -1,7 +1,10 @@
-import { PlaneGeometry, Raycaster, Vector3 } from 'three';
+import { PlaneGeometry, Raycaster, Uniform, Vector2, Vector3 } from 'three';
 import ProjectPlane from './ProjectPlane';
 import GridBackdrop from './GridBackdrop';
 import ParticleColumn from './ParticleColumn';
+import Fog from './Fog';
+import CardGrains from './CardGrains';
+import { damp, lerp } from './utils/math';
 import type Experience from './Experience';
 import type { Project } from '~/data/projects';
 
@@ -28,6 +31,28 @@ export default class World {
   column: ParticleColumn;
   /** Background grid wrapped around the helix; turns and bends with it. */
   grid: GridBackdrop;
+  /** Fog around the spiral, stirred by the cards. Drawn by PostProcessing. */
+  fog: Fog;
+  /** The cards' pixels, swept off by the clouds' currents while scrolling. */
+  cardGrains: CardGrains;
+
+  /**
+   * Cards break into the clouds' grain while scrolling (plane.frag). BREAK_AT: the speed
+   * where that's two thirds done (~0.02 is a slow scroll, 0.25+ a fling). PIXEL: grain
+   * size, 1 = same as the clouds. The rest of the look is in plane.frag.
+   */
+  static readonly BREAK_AT = 0.5;
+  static readonly PIXEL: number = 1;
+  /** Shared by every card's material, so it's set once per frame, not once per card. */
+  private grain = {
+    uBreak: new Uniform(0),            // 0 = sharp image, 1 = fully broken up
+    uDrift: new Uniform(new Vector2()), // which way the grain trails, card units
+    uCell: new Uniform(1),             // one grain, device pixels
+    uFrame: new Uniform(0),
+  };
+  private drift = 0; // -1..1, smoothed scroll direction
+  // prefers-reduced-motion: no flickering, the cards stay whole.
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /**
    * Gear sound: the spiral is treated as a ratchet wheel with GEAR_TEETH_PER_CARD
@@ -52,14 +77,18 @@ export default class World {
     const MIN_SLOTS = 24;
     const copies = Math.max(2, Math.ceil(MIN_SLOTS / projects.length));
     const slots = Array.from({ length: copies }, () => projects).flat();
+    this.cardGrains = new CardGrains(experience, slots.length);
     slots.forEach((project, i) => {
       const texture = experience.resources.items[project.slug];
       if (!texture) throw new Error(`Missing texture for "${project.slug}"`);
-      this.planes.push(new ProjectPlane(experience, i, project, slots.length, this.geometry, texture));
+      const plane = new ProjectPlane(experience, i, project, slots.length, this.geometry, texture, { ...this.grain, ...this.cardGrains.uniforms });
+      this.cardGrains.attach(plane);
+      this.planes.push(plane);
     });
 
     this.column = new ParticleColumn(experience);
     this.grid = new GridBackdrop(experience);
+    this.fog = new Fog(experience);
 
     // Start on the current tooth, so building the world doesn't click.
     this.gearTooth = Math.floor(experience.controls.scrollOffset * World.GEAR_TEETH_PER_CARD);
@@ -187,7 +216,25 @@ export default class World {
     const { scrollOffset, velocity } = this.experience.controls;
     this.column.update(scrollOffset, velocity, shown);
     this.grid.update(scrollOffset, velocity, shown);
+    this.fog.update(scrollOffset, velocity, shown);
+    this.cardGrains.update(this.fog.field, scrollOffset, velocity, shown);
+    this.updateGrain(velocity);
     this.updateGear(shown > 0.5);
+  }
+
+  private updateGrain(velocity: number) {
+    if (this.still) return;
+    const { time, sizes } = this.experience;
+    const { uBreak, uDrift, uCell, uFrame } = this.grain;
+    const broken = 1 - Math.exp(-Math.abs(velocity) / World.BREAK_AT);
+    // Breaks up quickly, settles over about half a second.
+    uBreak.value = lerp(uBreak.value, broken, damp(broken > uBreak.value ? 0.2 : 0.09, time.delta, 0.06));
+    if (uBreak.value < 0.002) uBreak.value = 0; // fully sharp again
+    this.drift = lerp(this.drift, Math.sign(velocity) * broken, damp(0.12, time.delta, 0.06));
+    // Scrolling forward moves a card toward its own right and a little down.
+    uDrift.value.set(ProjectPlane.ANGLE_GAP * ProjectPlane.RADIUS, -ProjectPlane.VERTICAL_GAP).normalize().multiplyScalar(this.drift);
+    uCell.value = Math.max(1, (sizes.height * sizes.pixelRatio * World.PIXEL) / this.fog.rows);
+    uFrame.value = this.fog.frame;
   }
 
   private updateGear(spiralShown: boolean) {
@@ -206,15 +253,18 @@ export default class World {
   setColor(fg: string) {
     this.column.setColor(fg);
     this.grid.setColor(fg);
+    this.fog.setColor(fg);
   }
 
   destroy() {
     this.staggerTimers.forEach(clearTimeout);
     this.experience.controls.off('click', this.onClick);
     this.experience.controls.off('tap', this.onTap);
+    this.cardGrains.dispose();
     this.planes.forEach((p) => p.dispose());
     this.geometry.dispose();
     this.column.dispose();
     this.grid.dispose();
+    this.fog.dispose();
   }
 }

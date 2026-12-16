@@ -113,6 +113,20 @@ down naturally as the spiral coasts to a stop.
   `CORNER_RADIUS` 0.12, `SQUIRCLE_N` 4), smoother than circular corners; n = 2 gives
   ordinary rounded corners back.
 
+**Breaking up** (`World.updateGrain()`, `plane.vert` / `plane.frag`): while scrolling,
+cards fall apart into the clouds' grain and settle back in about half a second. Same
+pixel grid and dither as `clouds.frag`, so card and cloud flicker as one. Each grain
+shows one colour, trails behind the movement by a random amount and may drop out, edges
+first. The vertex shader widens the quad to make room for shed grain. Skipped at rest
+and under `prefers-reduced-motion`.
+
+**Swept off** (`CardGrains.ts`, `grainsSim.frag`, `grains.vert`): each card is also a grid
+of 160 x 94 grains. A texture holds how far each is from its place; every frame the
+headwind and the clouds' currents push it and a pull brings it home. Grains that are away
+are drawn as points in their spot's colour, and `plane.frag` discards the pixels they
+left, so pixels move instead of being copied. `grainsSim.frag` repeats the card layout of
+`ProjectPlane.update()`, `grains.vert` the bends of `plane.vert`. Asleep once all are home.
+
 `edgeFade.frag`: top/bottom 30% faded to TRANSPARENT (rgb and alpha both scaled,
 since the target is premultiplied), so cards dissolve into the page and grid.
 
@@ -179,6 +193,29 @@ them in the cards' screw motion, so the whole column reads as climbing or sinkin
   cluster pattern is fixed to the column, so blooms travel with the scroll.
 - `particles.vert` repeats `plane.vert`'s column curve: **change it in both files**.
 
+### Clouds and fog (`Fog.ts`, `FogField.ts`, `FluidSolver.ts`)
+
+A shell of clouds (`Fog.STYLE`; `'fog'` is a cheaper plain haze) around the spiral that the cards plough through.
+
+- **Physics** (`FogField.ts`, `fogSim.frag`): a 2D fluid wrapped around the cards'
+  cylinder (across = angle, joined at the ends; up = height). Every card is a rectangle
+  sliding over it: it drags the fluid along, blocks currents, and clears the smoke it's
+  in. Smoke is carried by the flow and slowly billows back. Front and back of the spiral
+  are different places on the sheet, so a card only stirs the fog next to it.
+- **Shared solver:** `FluidSolver.ts` + `fluid.frag`, also used by the cursor's
+  `FluidField`.
+- **Clouds** (`clouds.frag`): the smoke says where there's cloud, a 64³ tiling noise
+  (`noiseVolume.ts`, made on the GPU at start) carves billows into it, and 4 steps toward
+  the sun light each point. The simulation also stores how far each bit has been pushed,
+  so the billows travel with the cloud. Light can't be baked ahead, since the shape
+  changes every frame. Jittered rays are smoothed by blending with the last frame.
+- **Layers:** rays march through the shell into a 540-row image (fog: 360). It's kept
+  as four layers (outside/inside the cards' radius, near/far side), because solid things
+  only sit between those. `edgeFade.frag` uses the scene's depth to put each layer in
+  front of or behind every full-size pixel, so card edges stay sharp.
+- `fogSim.frag` repeats the card layout of `ProjectPlane.update()`, and `clouds.frag`,
+  `fog.frag` and `edgeFade.frag` undo `plane.vert`'s column curve: **change them together**.
+
 ### Theme (light / dark)
 
 Tokens in `main.css` are inverted under `:root[data-theme='dark']`. An inline script
@@ -187,7 +224,7 @@ localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vu
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
 `experience.setColors()` with the new `--fg` (the bead column only reads light/dark from it). The canvas is
 transparent, so the background is plain CSS and switches with the page; the grid
-takes `--fg` as its line colour. The card photos don't change.
+takes `--fg` as its line colour, and the fog has a pair of greys per theme. The card photos don't change.
 
 The switch itself is a View Transition revealed as a **feathered circle** from the
 button (1.4 s, sine-like in-out): `::view-transition-new(root)` gets a radial-gradient
@@ -226,7 +263,8 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 5. **DPR ≤ 2**, `delta ≤ 50ms`. The canvas is transparent (the page is the background): one
    fullscreen layer the browser blends with the page, a small fixed cost.
 6. **Effects in the shader instead of passes:** blur, corner mask, reveal, hover
-   darken/zoom are all per-fragment maths in the card material. Only one post pass.
+   darken/zoom are all per-fragment maths in the card material. Only one post pass; the
+   fog is simulated and drawn in small textures and added in that same pass.
 7. **`markRaw` the Experience in Pinia.** Otherwise Vue proxies every Three object
    and every `position.set()` goes through reactivity. This is the #1 Vue/Three trap.
 

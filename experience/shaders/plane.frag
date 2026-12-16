@@ -7,7 +7,20 @@ uniform vec2 uPlaneSizes;       // plane aspect (1.7 x 1)
 uniform vec2 uImageSizes;       // texture pixel size
 uniform float uRevealProgress;  // 0 = collapsed, 1 = full card
 
+uniform float uBreak;           // 0 = sharp image, 1 = broken into grain (World.updateGrain)
+uniform vec2 uDrift;            // direction of movement, length 0..1, card units
+uniform float uCell;            // one grain, device pixels: the size of a cloud pixel
+uniform float uFrame;
+uniform sampler2D uGrains;      // which of its pixels have been swept off (CardGrains.ts)
+uniform vec2 uTiles;
+uniform vec2 uTile;
+uniform float uSwept;           // 0 = none, skip the lookup
+
 varying vec2 vUv;
+
+#define TRAIL 0.5       // how far the loosest grains trail behind, card units (max: the room in plane.vert)
+#define HOLES 0.35       // share of grains missing from the MIDDLE of a fully broken card
+#define CRUMBLE 0.24     // how far in from the edge it crumbles faster than that
 
 // Corner shape of the card mask (see squircleSDF). Shared with cursor.frag.
 #define CORNER_RADIUS 0.12  // in card units (card is 1.7 x 1)
@@ -30,7 +43,42 @@ float squircleSDF(vec2 p, vec2 halfSize, float radius, float n) {
 }
 
 
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
 void main() {
+  // Screen-size of a step in the image. Taken before the grain scrambles things, or the
+  // GPU would read the scramble as "tiny, far away" and pick a blurry mip level.
+  vec2 dx = dFdx(vUv);
+  vec2 dy = dFdy(vUv);
+
+  vec2 cardUv = vUv; // which spot of the card this pixel shows
+  float grain = 0.5;
+  float lost = 1.0;
+  if (uBreak > 0.0) {
+    // The clouds' own pixel grid and dither (clouds.frag), so both flicker as one.
+    vec2 cell = floor(gl_FragCoord.xy / uCell) + 0.5;
+    grain = fract(52.9829189 * fract(dot(cell, vec2(0.06711056, 0.00583715))) + uFrame * 0.61803399);
+
+    // One colour per grain, instead of per pixel.
+    vec2 toCentre = cell * uCell - gl_FragCoord.xy;
+    cardUv += (dx * toCentre.x + dy * toCentre.y) * smoothstep(0.0, 0.15, uBreak);
+
+    // Loose grains lag behind the card: here we see what belongs further ahead. Cubed,
+    // so most barely move and the picture stays readable. These numbers stick to the
+    // card, so gaps and clumps travel with it and only part of it flickers.
+    vec2 spot = floor(cardUv * uPlaneSizes * 110.0);
+    float loose = hash(spot);
+    float sway = hash(spot + 71.0) - 0.5;
+    vec2 shift = uDrift * (loose * loose * loose * TRAIL);
+    shift += vec2(-uDrift.y, uDrift.x) * (sway * loose * 0.12);
+    cardUv += shift / uPlaneSizes;
+    lost = 0.5 * grain + 0.5 * hash(spot + 23.0);
+  }
+
   // --- object-fit: cover -------------------------------------------------
   // Shrink the UV range on whichever axis the image overflows, then recentre.
   // This lets one geometry show images of any aspect without stretching.
@@ -38,30 +86,32 @@ void main() {
     min((uPlaneSizes.x / uPlaneSizes.y) / (uImageSizes.x / uImageSizes.y), 1.0),
     min((uPlaneSizes.y / uPlaneSizes.x) / (uImageSizes.y / uImageSizes.x), 1.0)
   );
-  vec2 uv = vUv * ratio + (1.0 - ratio) * 0.5;
+  vec2 uv = cardUv * ratio + (1.0 - ratio) * 0.5;
 
   vec4 color;
 
   if (gl_FrontFacing) {
     // Front: zoom from the centre and darken toward black on hover.
     vec2 zoomedUv = (uv - 0.5) / uZoom + 0.5;
-    color = texture2D(uTexture, zoomedUv);
+    color = textureGrad(uTexture, zoomedUv, dx * ratio, dy * ratio);
     color.rgb = mix(color.rgb, vec3(0.0), uColorStrength);
   } else {
     // Back faces (cards on the far side of the helix): a 3x3 Gaussian-ish blur
     // with a wide 40px tap spacing. 9 texture reads, no extra render target.
     // It's a cheap "frosted" back that reads as depth.
     float o = 40.0 / 512.0;
+    vec2 gx = dx * ratio;
+    vec2 gy = dy * ratio;
     vec4 c = vec4(0.0);
-    c += texture2D(uTexture, uv + vec2(-o, -o)) * 1.0;
-    c += texture2D(uTexture, uv + vec2( 0., -o)) * 2.0;
-    c += texture2D(uTexture, uv + vec2( o, -o)) * 1.0;
-    c += texture2D(uTexture, uv + vec2(-o, 0.)) * 2.0;
-    c += texture2D(uTexture, uv)                * 4.0;
-    c += texture2D(uTexture, uv + vec2( o, 0.)) * 2.0;
-    c += texture2D(uTexture, uv + vec2(-o,  o)) * 1.0;
-    c += texture2D(uTexture, uv + vec2( 0.,  o)) * 2.0;
-    c += texture2D(uTexture, uv + vec2( o,  o)) * 1.0;
+    c += textureGrad(uTexture, uv + vec2(-o, -o), gx, gy) * 1.0;
+    c += textureGrad(uTexture, uv + vec2( 0., -o), gx, gy) * 2.0;
+    c += textureGrad(uTexture, uv + vec2( o, -o), gx, gy) * 1.0;
+    c += textureGrad(uTexture, uv + vec2(-o, 0.), gx, gy) * 2.0;
+    c += textureGrad(uTexture, uv, gx, gy)                * 4.0;
+    c += textureGrad(uTexture, uv + vec2( o, 0.), gx, gy) * 2.0;
+    c += textureGrad(uTexture, uv + vec2(-o,  o), gx, gy) * 1.0;
+    c += textureGrad(uTexture, uv + vec2( 0.,  o), gx, gy) * 2.0;
+    c += textureGrad(uTexture, uv + vec2( o,  o), gx, gy) * 1.0;
     color = c / 16.0;
   }
 
@@ -70,12 +120,31 @@ void main() {
   // opens from its centre. Free anti-aliasing via smoothstep on the SDF.
   float reveal = clamp(uRevealProgress, 0.0, 1.0);
   // Measured in the card's real size, not UV space, so a radius stays round on any aspect.
-  vec2 p = (vUv - 0.5) * uPlaneSizes;
+  vec2 p = (cardUv - 0.5) * uPlaneSizes;
   float sdf = squircleSDF(p, 0.5 * uPlaneSizes * reveal, CORNER_RADIUS, SQUIRCLE_N);
   // fwidth: how much the SDF changes per screen pixel, giving a crisp 1px edge at any size.
-  float aa = fwidth(sdf);
+  // Measured on the unbroken card: the grain's own jumps mustn't blur the edge.
+  float aa = fwidth(squircleSDF((vUv - 0.5) * uPlaneSizes, 0.5 * uPlaneSizes * reveal, CORNER_RADIUS, SQUIRCLE_N));
   float alpha = 1.0 - smoothstep(-aa, aa, sdf);
   alpha *= smoothstep(0.1, 1.0, uRevealProgress);
+
+  // --- swept off -----------------------------------------------------------
+  // This spot's grain is out there somewhere, drawn by grains.vert: leave a hole.
+  if (uSwept > 0.0) {
+    vec2 spot = clamp(cardUv, 0.001, 0.999);
+    if (length(textureLod(uGrains, (uTile + spot) / uTiles, 0.0).xy) >= 0.006) discard;
+  }
+
+  // --- breaking up ---------------------------------------------------------
+  // Each grain drops out once the loss passes its own number; the edges go first.
+  if (uBreak > 0.0) {
+    float edge = smoothstep(-CRUMBLE, 0.0, sdf);
+    if (lost < uBreak * mix(HOLES, 1.0, edge)) discard;
+    color.rgb *= 1.0 + (grain - 0.5) * 0.35 * uBreak; // the clouds' uneven light
+  }
+
+  // The corners must not hide the fog behind them: no depth there either.
+  if (alpha < 0.01) discard;
 
   // (The original writes gl_FragColor twice; only the second line counts.)
   gl_FragColor = vec4(color.rgb, alpha);

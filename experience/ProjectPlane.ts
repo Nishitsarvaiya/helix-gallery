@@ -2,6 +2,7 @@ import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Uniform, Vector2 } fro
 import vertexShader from './shaders/plane.vert?raw';
 import fragmentShader from './shaders/plane.frag?raw';
 import { damp, lerp } from './utils/math';
+import CardGrains from './CardGrains';
 import type Experience from './Experience';
 import type { ImageTexture } from './Resources';
 import type { Project } from '~/data/projects';
@@ -45,9 +46,10 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
     private slotCount: number, // NOT `count`: that name is a three.js Mesh property
     geometry: PlaneGeometry, // shared by every plane, see World
     texture: ImageTexture,
+    grain: Record<string, Uniform<unknown>>, // shared by every plane, see World
   ) {
     // Material is built before super() so Mesh doesn't allocate a throwaway default one.
-    super(geometry, ProjectPlane.createMaterial(texture));
+    super(geometry, ProjectPlane.createMaterial(texture, grain, index));
     this.centerIndex = Math.floor(slotCount / 2);
     this.scale.set(ProjectPlane.SCALE_X, ProjectPlane.SCALE_Y, 1);
     experience.scene.add(this);
@@ -60,7 +62,7 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
    * when an InstancedMesh + texture atlas would be worth it.
    * Same shader source = three compiles the program ONCE and shares it.
    */
-  private static createMaterial(texture: ImageTexture) {
+  private static createMaterial(texture: ImageTexture, grain: Record<string, Uniform<unknown>>, index: number) {
     return new ShaderMaterial({
       uniforms: {
         uTexture: new Uniform(texture),
@@ -70,6 +72,8 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
         uImageSizes: new Uniform(new Vector2(texture.image.width, texture.image.height)),
         uRevealProgress: new Uniform(0),
         uScrollSpeed: new Uniform(0),
+        uTile: new Uniform(CardGrains.tile(index)), // this card's part of uGrains
+        ...grain,
       },
       vertexShader,
       fragmentShader,
