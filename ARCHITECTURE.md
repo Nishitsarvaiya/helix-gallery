@@ -39,7 +39,7 @@ Experience (singleton)
 ├── Logics         event bridge to Vue
 ├── Camera         static at z=8; FOV 35° → 45° under 900px
 ├── Renderer       transparent (premultiplied), no stencil, no shadows, no tone mapping
-├── PostProcessing EffectComposer: RenderPass + one edge-fade ShaderPass
+├── PostProcessing EffectComposer: LightRays (small image), then RenderPass + one edge-fade ShaderPass
 ├── Resources      loads 800px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
 │   ├── ProjectPlane × (projects repeated to ≥ 24 slots)
@@ -210,6 +210,37 @@ A shell of clouds (`Fog.STYLE`; `'fog'` is a cheaper plain haze) around the spir
 - `fogSim.frag` repeats the card layout of `ProjectPlane.update()`, and `clouds.frag`,
   `fog.frag` and `edgeFade.frag` undo `plane.vert`'s column curve: **change them together**.
 
+### Sunlight and moonlight (`LightRays.ts`, `sunlight.glsl`, `lightRays.frag`)
+
+Shafts are hazy air that's lit, next to air that's in shadow. Each pixel walks through the
+haze around the spiral in 30 steps and adds up both.
+
+- **Does light get here?** (`sunAt()`): everything that blocks it sits on one cylinder, and
+  `FogField`'s texture says what's where on it (x = cloud, w = card). So it's a line-cylinder
+  crossing and at most two texture reads, not a second walk toward the sun.
+- **Layers:** the same four as the clouds, so a shaft passes behind one card and in front of
+  another. `edgeFade.frag` blends each slice of air in behind its slice of cloud.
+- **Shadows:** `edgeFade.frag` calls `sunAt()` for the cards too, so clouds and cards shade them.
+- **Night:** lit haze is pale blue. **Day:** it's warm, shaded haze is bluish, and the sun tints the
+  cards (`TINT`). It needs something darker than white to show against: the sky.
+- **Sky** (`--sky` in `main.css`, drawn by `app.vue`): CSS backgrounds behind the transparent
+  canvas, on the home page only: a photo of a clear sunset (light, cropped and blurred by
+  `scripts/optimise-backdrop.sh`) or of a starry night (dark). Its upper
+  glow sits where `LightRays.SUN` points. At night the clouds' shadows lighten toward the
+  bottom (`Fog.SHADOW_LOW_DARK`), as if lit by the horizon.
+- 270 rows, redrawn only when the clouds are (`Fog.version`), and shrinks with them (`Fog.scale`).
+
+### Reflections (`sky.glsl`)
+
+The beads and the cards reflect a real sky, one photo per theme (`World.setSky`): a
+clear sky at sunset (light) and a starry night (dark). They're from Poly Haven and ambientCG (CC0), shrunk by
+`scripts/optimise-skies.py` to 256x128 and turned so the sun is where `LightRays.SUN` points.
+
+- **Beads** (`particles.frag`): dark polished stone, `SHINE` and `SKY_COLOR` in `ParticleColumn.ts`.
+- **Cards** (`plane.frag`): a glossy print, strongest at steep angles; `GLOSS` in `ProjectPlane.ts`.
+- One texture read per pixel each. The sky you SEE is a separate CSS background (`--sky`); another
+  crop of the same photo.
+
 ### Theme (light / dark)
 
 Tokens in `main.css` are inverted under `:root[data-theme='dark']`. An inline script
@@ -218,7 +249,7 @@ localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vu
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
 `experience.setColors()` with the new `--fg` (the bead column only reads light/dark from it). The canvas is
 transparent, so the background is plain CSS and switches with the page.
-The beads and the clouds have a set of greys per theme. The card photos don't change.
+The beads and the clouds have a set of colours per theme. The card photos don't change.
 
 The switch itself is a View Transition revealed as a **feathered circle** from the
 button (1.4 s, sine-like in-out): `::view-transition-new(root)` gets a radial-gradient
@@ -261,7 +292,7 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
    darken/zoom are all per-fragment maths in the card material. Only one post pass; the
    fog is simulated and drawn in small textures and added in that same pass.
    The clouds cost the most, so (`Fog.ts`, `clouds.frag`): the ray march reads no texture
-   outside the shell, works out sunlight every other step, and skips it for what's barely
+   outside the shell, and works out no sunlight for what's barely
    visible. The image is redrawn at most ~60 times a second, ~30 once nothing has
    moved for 3 s, and shrinks (`LEVELS`) if scrolling drops under ~48 fps.
    Scene and cloud targets are 8-bit, and the canvas has no MSAA (it only receives a

@@ -31,6 +31,9 @@ const onHome = computed(() => route.path === '/')
   letter-spacing: -0.05em;
   /* Invert against whatever is underneath, so it stays readable over the dark project card. */
   mix-blend-mode: difference;
+  color: #fff; /* white inverts: black on a white page, white on a dark one. Not --fg, which vanishes on white */
 }
-.wordmark span { color: var(--accent); }
+/* On the white page the accent has to go in inverted to come out as the accent. */
+.wordmark span { color: #aa990a; }
+:global(:root[data-theme='dark'] .wordmark span) { color: var(--accent); }
 </style>

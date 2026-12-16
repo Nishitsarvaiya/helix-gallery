@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Uniform, Vector2 } from 'three';
 import vertexShader from './shaders/plane.vert?raw';
 import fragmentShader from './shaders/plane.frag?raw';
+import sky from './shaders/sky.glsl?raw';
 import { damp, lerp } from './utils/math';
 import CardGrains from './CardGrains';
 import type Experience from './Experience';
@@ -28,6 +29,9 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
   // EDGE_SCALE at EDGE_RANGE world units above/below (~the viewport edge).
   static readonly EDGE_SCALE = 0.9;
   static readonly EDGE_RANGE = 2.5;
+
+  /** How glossy the photos are: the sky's reflection, strongest at steep angles. 0 = matte. */
+  static readonly GLOSS = 0.7;
 
   hoverProgress = 0;
   hoverTarget = 0;
@@ -75,8 +79,9 @@ export default class ProjectPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
         uTile: new Uniform(CardGrains.tile(index)), // this card's part of uGrains
         ...grain,
       },
+      defines: { GLOSS: ProjectPlane.GLOSS.toFixed(5) },
       vertexShader,
-      fragmentShader,
+      fragmentShader: sky + fragmentShader,
       transparent: true, // the reveal mask writes alpha
       side: DoubleSide,  // back faces get the blurred look
     });

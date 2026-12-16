@@ -54,7 +54,7 @@ export default class FogField extends FluidSolver {
     for (const t of this.smoke) t.setSize(FogField.COLUMNS * 2, FogField.ROWS * 2);
   }
 
-  /** Over (angle / 2π, height): x = smoke density 0..1, yz = how far it's been pushed, world units. */
+  /** Over (angle / 2π, height): x = smoke density 0..1, yz = how far it's been pushed, world units, w = card here. */
   get texture() { return this.smoke[0].texture; }
 
   /** Same layout: the flow itself, in field heights per second, and the cards' own velocity in it. */

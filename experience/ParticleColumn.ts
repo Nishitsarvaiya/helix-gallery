@@ -1,13 +1,15 @@
 import { BufferGeometry, Color, Float32BufferAttribute, NoBlending, Points, ShaderMaterial, Uniform } from 'three';
 import vertexShader from './shaders/particles.vert?raw';
 import fragmentShader from './shaders/particles.frag?raw';
+import sky from './shaders/sky.glsl?raw';
 import FluidField from './FluidField';
 import ProjectPlane from './ProjectPlane';
 import { damp, lerp } from './utils/math';
 import type Experience from './Experience';
 
 /**
- * The centre of the spiral: a tornado of thousands of small pearly beads, in dark greys and black.
+ * The centre of the spiral: a tornado of thousands of small polished beads, in greys,
+ * that reflect a photo of the sky.
  *
  * Scrolling drives it. The beads climb and turn with the cards, and the swirls they
  * form travel along too, so the column reads as moving UP / DOWN. The faster you
@@ -18,8 +20,8 @@ import type Experience from './Experience';
  * stirs an invisible fluid (FluidField.ts); its currents carry beads off, and they ease
  * back home as the water settles.
  *
- * PERF: one draw call, plus the tiny fluid. Each bead is a point; its roundness and pearly sheen are worked
- * out in the fragment shader, so there's no sphere geometry and no texture. Its home is a formula in the
+ * PERF: one draw call, plus the tiny fluid. Each bead is a point; its roundness is worked
+ * out in the fragment shader, so there's no sphere geometry, and its reflection is one texture read. Its home is a formula in the
  * vertex shader (start position + time + scroll), so no bead is simulated and nothing is
  * uploaded per frame but a few uniforms. Streaks are drawn by the bead itself, not by a motion-blur pass.
  */
@@ -33,27 +35,29 @@ export default class ParticleColumn extends Points<BufferGeometry, ShaderMateria
   static readonly SWAY = 0.22;         // how far it bends and its foot wanders
   static readonly SIZE = 0.9;             // bead size multiplier
   /** Clumps, gaps, stray flakes and rattle. 0 = smooth column, 1 = as designed, 2 = falling apart. */
-  static readonly ROUGH = 0.2;
+  static readonly ROUGH = 0.5;
   static readonly SWIRL = 0.2;            // how far the flow pulls the column out of shape
-  static readonly IDLE_SPEED = 0;    // drift when nobody scrolls. 0 = still
+  static readonly IDLE_SPEED = 0.08;    // drift when nobody scrolls. 0 = still
   static readonly STIR = 4;             // scroll speed -> how stirred up (a fling is ~0.25)
   static readonly STREAK = 1;         // length of the streaks, in frames of movement
   static readonly SPIRAL = 0.16;        // how far the column winds off its axis while scrolling
   static readonly ORBITERS = 0.1;       // share of beads in the outer streams
   static readonly FLUID: number = 1;    // how far the cursor's currents carry beads. 0 = off
+  static readonly SHINE = 1;            // how strongly the beads reflect the sky. 0 = dull
+  static readonly SKY_COLOR = 0.8;      // how much of the sky's colour that keeps. 0 = pure grey reflections
   /**
-   * Dark greys and black. From the sparse outside to the heart of a cluster; 5 each. A
-   * little lighter on the dark page, or they'd vanish into it.
+   * Greys, from the sparse outside to the heart of a cluster; 5 each. Mid greys by day, so
+   * they sit in the bright sky; darker at night, but not so dark that they vanish into it.
    */
-  static readonly COLORS_LIGHT = ['#5c5c5c', '#3d3d3d', '#262626', '#000000', '#141414'];
-  static readonly COLORS_DARK = ['#6a6a6a', '#505050', '#3a3a3a', '#000000', '#1c1c1c'];
+  static readonly COLORS_LIGHT = ['#dedede', '#c8c8c8', '#b0b0b0', '#8a8a8a', '#9c9c9c'];
+  static readonly COLORS_DARK = ['#8c8c8c', '#6e6e6e', '#525252', '#1a1a1a', '#363636'];
 
   // prefers-reduced-motion: no drifting on its own; it still follows the scroll.
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   private fluid = new FluidField();
 
-  constructor(private experience: Experience) {
+  constructor(private experience: Experience, skyPhoto: Uniform<unknown>) {
     const count = experience.sizes.width < 900 ? ParticleColumn.COUNT_SMALL : ParticleColumn.COUNT;
     super(ParticleColumn.createGeometry(count), new ShaderMaterial({
       uniforms: {
@@ -65,6 +69,7 @@ export default class ParticleColumn extends Points<BufferGeometry, ShaderMateria
         uDark: new Uniform(0),         // 1 = dark page, 0 = light page
         uViewHeight: new Uniform(1),   // drawing buffer height: world size -> pixels
         uFluid: new Uniform(null),     // displacement on screen, from the cursor's fluid
+        uSky: skyPhoto,                // shared, see World.setSky
         uClock: new Uniform(0),        // seconds, for shimmer and sparkle
         uRamp: new Uniform(ParticleColumn.COLORS_LIGHT.map(() => new Color())), // setColor() fills it
       },
@@ -81,10 +86,12 @@ export default class ParticleColumn extends Points<BufferGeometry, ShaderMateria
         ROUGH: ParticleColumn.ROUGH.toFixed(5),
         SPIRAL: ParticleColumn.SPIRAL.toFixed(5),
         FLUID: ParticleColumn.FLUID.toFixed(5),
+        SHINE: ParticleColumn.SHINE.toFixed(5),
+        SKY_COLOR: ParticleColumn.SKY_COLOR.toFixed(5),
         STREAK: ParticleColumn.STREAK.toFixed(5),
       },
       vertexShader,
-      fragmentShader,
+      fragmentShader: sky + fragmentShader,
       // Solid beads: drawn before the cards and into the depth buffer, so they hide each
       // other and the far cards, and the near cards hide them. No sorting needed.
       blending: NoBlending,

@@ -1,4 +1,4 @@
-// One bead: a flat point drawn as a small pearly ball, or a capsule when it's streaking.
+// One bead: a flat point drawn as a small polished ball, or a capsule when it's streaking.
 
 uniform float uDark;  // 1 = dark page, 0 = light page
 uniform float uClock; // seconds
@@ -10,26 +10,6 @@ varying vec2 vShape;
 varying vec4 vRandom;
 varying float vSpin;
 
-// Photoshop's "soft light": b brightens or darkens a, keeping a's colour.
-vec3 softLight(vec3 a, vec3 b) {
-  return mix(
-    2.0 * a * b + a * a * (1.0 - 2.0 * b),
-    sqrt(a) * (2.0 * b - 1.0) + 2.0 * a * (1.0 - b),
-    step(0.5, b));
-}
-
-// The shine on a soap bubble or a pearl, for a surface facing `n`: a bright window, a
-// soft glow on two opposite sides, a dim middle and a thin light rim. All pure grey, so it
-// never tints a bead.
-vec3 pearl(vec3 n) {
-  vec3 c = vec3(0.31);
-  c += vec3(0.97) * smoothstep(0.72, 0.97, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));
-  c += vec3(0.53) * pow(max(dot(n, normalize(vec3(0.85, 0.3, 0.25))), 0.0), 2.5) * 0.75;
-  c += vec3(0.55) * pow(max(dot(n, normalize(vec3(-0.3, -0.9, 0.3))), 0.0), 2.5) * 0.7;
-  c += vec3(0.79) * pow(1.0 - n.z, 3.0) * 0.5;
-  return c;
-}
-
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   p.y = -p.y; // point sprites run top-down
@@ -40,15 +20,18 @@ void main() {
   if (r2 > 1.0) discard;
   vec3 normal = vec3(d, sqrt(1.0 - r2));
 
-  // Shimmer: the reflection rocks to and fro, each bead in its own time.
-  float rock = 0.5 * sin(uClock + vRandom.z * 20.0) + vSpin;
+  // Shimmer: the reflection rocks to and fro a little, each bead in its own time.
+  float rock = 0.12 * sin(uClock + vRandom.z * 20.0) + 0.15 * sin(vSpin);
   float c = cos(rock);
   float s = sin(rock);
   normal.xy = vec2(c * normal.x - s * normal.y, s * normal.x + c * normal.y);
 
-  vec3 sheen = pearl(normal);
-  vec3 color = mix(vColor, softLight(vColor, min(sheen, 1.0)), 0.85);
-  color += sheen * sheen * 0.16;
+  // Polished stone: dark in itself, with the sky mirrored in it, clearest toward its rim.
+  // The camera looks straight down -z, so what it sees in the bead is easy to work out.
+  vec3 mirrored = 2.0 * normal.z * normal - vec3(0.0, 0.0, 1.0);
+  vec3 sky = min(skyAt(mirrored, 1.5), vec3(4.0)); // the bare sun would turn whole beads white
+  sky = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, SKY_COLOR);
+  vec3 color = vColor * (0.55 + 0.35 * normal.y) + sky * SHINE * mix(0.16, 0.6, pow(1.0 - normal.z, 3.0));
 
   // A few beads glint faintly now and then.
   float glint = pow(vRandom.x, 10.0) * smoothstep(0.55, 1.0, sin(uClock * 2.2 + vRandom.y * 40.0));

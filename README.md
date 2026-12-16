@@ -32,9 +32,10 @@ experience/            plain TS + Three, no Vue
   FogField.ts          the fog's physics, stirred by the cards
   CardGrains.ts        the cards' pixels, swept off by the clouds' currents
   Fog.ts               draws the clouds (or fog) around the spiral
+  LightRays.ts         sun- or moonlit haze, shaded by the cards and clouds
   noiseVolume.ts       3D noise for the clouds
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, grains, grainsSim, cursor, particles, fluid, fogSim, fog, clouds, noise3d, edgeFade, fullscreen
+  shaders/             plane, grains, grainsSim, cursor, particles, fluid, fogSim, fog, clouds, noise3d, lightRays, sunlight, sky, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)
@@ -45,7 +46,7 @@ components/            ExperienceCanvas, CartoonCursor, SiteChrome, ViewSwitch, 
 pages/                 index, about, projects/[slug]
 utils/transitions.ts   page transitions + Lenis hooks
 data/projects.ts       placeholder content
-scripts/               optimise-images.sh: photos -> public/projects
+scripts/               optimise-images.sh: photos -> public/projects; optimise-skies.py, optimise-backdrop.sh: skies -> public/sky
 ```
 
 Project images are under `public/projects`: three AVIFs per photo, cropped to the cards'

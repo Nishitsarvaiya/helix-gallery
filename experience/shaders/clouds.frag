@@ -96,7 +96,7 @@ void main() {
   vec4 through = vec4(1.0); // how much still gets through each layer
   float left = 1.0;         // ...and through all of them
   float sunlight = 0.0;
-  int litAt = -1;           // the step sunlight was last worked out at
+  bool lit = false;         // has sunlight been worked out yet?
 
   for (int i = 0; i < STEPS; i++) {
     float z = FRONT_REACH - (float(i) + jitter) * stepZ;
@@ -132,12 +132,12 @@ void main() {
     float alpha = 1.0 - exp(-density * THICKNESS * uOpacity * stepLength);
 
     // Direct sun fades quickly inside; light that has bounced around reaches deeper.
-    // PERF: by far the most expensive part, and it changes slowly along a ray. So it's
-    // worked out every other step, and not at all for what's barely visible.
-    if (litAt < 0 || (i - litAt >= 2 && left * alpha > 0.02)) {
+    // PERF: by far the most expensive part, so what's barely visible keeps the last value.
+    // Don't skip more than that: every other step shows as a woven pattern in the clouds.
+    if (!lit || left * alpha > 0.02) {
       float shadow = shadowAt(p, r, angle, q, vec3(c * SUN.x - s * SUN.z, SUN.y, s * SUN.x + c * SUN.z));
       sunlight = 0.62 * exp(-shadow) + 0.26 * exp(-0.22 * shadow);
-      litAt = i;
+      lit = true;
     }
     float shade = sunlight;
     // Sky light: creases between billows are darker than their tops.

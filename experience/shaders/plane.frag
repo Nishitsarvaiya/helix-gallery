@@ -17,6 +17,8 @@ uniform vec2 uTile;
 uniform float uSwept;           // 0 = none, skip the lookup
 
 varying vec2 vUv;
+varying vec3 vNormalWorld;
+varying vec3 vLook;
 
 #define TRAIL 0.5       // how far the loosest grains trail behind, card units (max: the room in plane.vert)
 #define HOLES 0.35       // share of grains missing from the MIDDLE of a fully broken card
@@ -95,6 +97,13 @@ void main() {
     vec2 zoomedUv = (uv - 0.5) / uZoom + 0.5;
     color = textureGrad(uTexture, zoomedUv, dx * ratio, dy * ratio);
     color.rgb = mix(color.rgb, vec3(0.0), uColorStrength);
+    // A glossy print: hardly a mirror when you look straight at it, more and more so from
+    // the side (Schlick's formula). The sun shows up as a soft streak as a card turns.
+    vec3 look = normalize(vLook);
+    vec3 normal = normalize(vNormalWorld);
+    float mirror = 0.04 + 0.96 * pow(1.0 - clamp(-dot(look, normal), 0.0, 1.0), 5.0);
+    vec3 sheen = min(skyAt(reflect(look, normal), 2.0) * mirror * GLOSS, vec3(0.5));
+    color.rgb += sheen * (1.0 - color.rgb);
   } else {
     // Back faces (cards on the far side of the helix): a 3x3 Gaussian-ish blur
     // with a wide 40px tap spacing. 9 texture reads, no extra render target.

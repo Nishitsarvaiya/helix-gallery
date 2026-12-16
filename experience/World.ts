@@ -1,4 +1,4 @@
-import { PlaneGeometry, Raycaster, Uniform, Vector2, Vector3 } from 'three';
+import { Color, PlaneGeometry, Raycaster, Uniform, Vector2, Vector3 } from 'three';
 import ProjectPlane from './ProjectPlane';
 import ParticleColumn from './ParticleColumn';
 import Fog from './Fog';
@@ -62,6 +62,8 @@ export default class World {
   static readonly GEAR_TEETH_PER_CARD = 3;
   static readonly GEAR_MIN_INTERVAL_MS = 35; // ~28 ticks/s at most
   private gearTooth = 0;
+  /** The sky photo everything shiny reflects (sky.glsl). One uniform, shared. */
+  private sky = new Uniform<unknown>(null);
   private lastGearAt = 0;
 
   constructor(private experience: Experience, projects: Project[]) {
@@ -75,15 +77,16 @@ export default class World {
     const copies = Math.max(2, Math.ceil(MIN_SLOTS / projects.length));
     const slots = Array.from({ length: copies }, () => projects).flat();
     this.cardGrains = new CardGrains(experience, slots.length);
+    this.setSky();
     slots.forEach((project, i) => {
       const texture = experience.resources.items[project.slug];
       if (!texture) throw new Error(`Missing texture for "${project.slug}"`);
-      const plane = new ProjectPlane(experience, i, project, slots.length, this.geometry, texture, { ...this.grain, ...this.cardGrains.uniforms });
+      const plane = new ProjectPlane(experience, i, project, slots.length, this.geometry, texture, { ...this.grain, ...this.cardGrains.uniforms, uSky: this.sky });
       this.cardGrains.attach(plane);
       this.planes.push(plane);
     });
 
-    this.column = new ParticleColumn(experience);
+    this.column = new ParticleColumn(experience, this.sky);
     this.fog = new Fog(experience);
 
     // Start on the current tooth, so building the world doesn't click.
@@ -248,6 +251,12 @@ export default class World {
   setColor(fg: string) {
     this.column.setColor(fg);
     this.fog.setColor(fg);
+    this.setSky();
+  }
+
+  private setSky() {
+    const dark = new Color(this.experience.fgColor).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5; // light text = dark page
+    this.sky.value = this.experience.resources.items[dark ? 'sky-dark' : 'sky-light'];
   }
 
   destroy() {

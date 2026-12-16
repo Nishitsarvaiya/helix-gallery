@@ -53,14 +53,23 @@ export default class Fog {
   // Fog
   static readonly FRONT = 0.45;         // share of it allowed in front of the cards
 
-  /** [in shadow, lit]. On the white page it's the shadows that draw the shapes. */
-  static readonly COLORS_LIGHT = ['#5e5e5e', '#d2d2d2'] as const;
-  static readonly COLORS_DARK = ['#1f1f1f', '#cacaca'] as const;
+  /** [in shadow, lit]. By day: white clouds, with shadows that pick up the blue of the sky. */
+  static readonly COLORS_LIGHT = ['#8f9cc0', '#fffaf3'] as const;
+  static readonly COLORS_DARK = ['#131c24', '#a9b7c2'] as const;
+  /** The horizon still glows a little: what the shadows turn into toward the bottom of the screen. */
+  static readonly SHADOW_LOW_DARK = '#34393b';
 
   readonly shadow = new Color();
   readonly lit = new Color();
+  readonly shadowLow = new Color();
   /** 0 = nothing to draw (list view, or switched off). */
   amount = 0;
+  /** 1 = spiral open, 0 = collapsed. */
+  shown = 0;
+  /** Dark page? */
+  dark = false;
+  /** Goes up with every new image. */
+  version = 0;
 
   // prefers-reduced-motion: no drifting on its own; it still follows the scroll.
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -130,6 +139,8 @@ export default class Fog {
   /** Height of the image, and the frame its grain is on: the cards break into the same grain (World.updateGrain). */
   get rows() { return this.fullRows; }
   get frame() { return this.material.uniforms.uFrame!.value as number; }
+  /** Share of the full image size, see LEVELS. */
+  get scale() { return Fog.LEVELS[this.level]!; }
   get drag() { return this.material.uniforms.uDrag!.value as number; }
 
   resize() {
@@ -147,6 +158,7 @@ export default class Fog {
 
   update(scrollOffset: number, velocity: number, shown: number) {
     const u = this.material.uniforms;
+    this.shown = shown;
     this.amount = shown > 0.01 ? Fog.OPACITY * shown : 0;
     if (this.amount === 0) {
       this.field.release();
@@ -154,7 +166,7 @@ export default class Fog {
       return;
     }
     const renderer = this.experience.renderer.instance;
-    const { delta, elapsed } = this.experience.time;
+    const { delta } = this.experience.time;
     u.uDrag!.value = velocity * 1.27; // a card's average sideways drag, as in plane.vert: the mean of 2.0 * sin over a card
 
     // Is it time for a new image? Otherwise the last one is shown again.
@@ -169,7 +181,7 @@ export default class Fog {
     this.waited = 0;
     u.uFrame!.value = (u.uFrame!.value + 1) % 64;
 
-    const drift = this.still ? 0 : elapsed / 1000;
+    const drift = this.still ? 0 : this.experience.time.elapsed / 1000;
     this.field.step(renderer, scrollOffset, shown, seconds, drift);
 
     u.uTime!.value = drift;
@@ -179,6 +191,7 @@ export default class Fog {
     // Keep less of the old picture while scrolling, when it would show as a ghost.
     u.uHistory!.value = this.hasHistory ? Fog.HISTORY * Math.max(0, 1 - Math.abs(velocity) * 20) : 0;
     this.hasHistory = true;
+    this.version++;
     this.targets.reverse();
     u.uSmoke!.value = this.field.texture;
     u.uOpacity!.value = this.amount;
@@ -215,11 +228,12 @@ export default class Fog {
 
   /** Theme switch. Light text = dark page. */
   setColor(fg: string) {
-    const dark = new Color(fg).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5;
-    const [shadow, lit] = dark ? Fog.COLORS_DARK : Fog.COLORS_LIGHT;
+    this.dark = new Color(fg).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5;
+    const [shadow, lit] = this.dark ? Fog.COLORS_DARK : Fog.COLORS_LIGHT;
     // sRGB numbers: the scene target is linear and the post pass outputs raw values.
     this.shadow.set(shadow).convertLinearToSRGB();
     this.lit.set(lit).convertLinearToSRGB();
+    this.shadowLow.set(this.dark ? Fog.SHADOW_LOW_DARK : shadow).convertLinearToSRGB();
   }
 
   dispose() {

@@ -24,6 +24,20 @@
 	--on-surface: #ffffff;
 	--accent: #5566f5;
 
+	/* Home page sky (app.vue), seen through the transparent canvas: a soft glow where
+	   LightRays.SUN comes from, over a real sky with the sun on the horizon (scripts/optimise-backdrop.sh).
+	   The gradient underneath only shows until the photo is there. */
+	--sky:
+		radial-gradient(
+			circle 60vmax at 5% 0%,
+			#fff4dcb3 0%,
+			#ffeccb80 22%,
+			#ffe3bd2b 55%,
+			#ffe3bd00 100%
+		),
+		url('/sky/backdrop-light.avif') center / cover no-repeat,
+		linear-gradient(#6288cc 0%, #8db2e8 60%, #f6e6cf 100%);
+
 	--grid-margin: 32rem;
 	--grid-gutter: 16rem;
 	--grid-column: calc(var(--vw) / 12 - var(--grid-gutter) * 11 / 12 - var(--grid-margin) * 2 / 12);
@@ -67,6 +81,14 @@
 :root[data-theme='dark'] {
 	color-scheme: dark;
 	--bg: #101114;
+	/* A real night sky (scripts/optimise-backdrop.sh), with a faint cool glow where
+	   LightRays.SUN comes from. Shaded at the bottom, where light text sits on its brightest
+	   part. The gradient underneath only shows until the photo is there. */
+	--sky:
+		linear-gradient(to top, #0b141a99 0%, #0b141a00 34%),
+		radial-gradient(circle 60vmax at 5% 0%, #a9bce633 0%, #a9bce614 40%, #a9bce600 100%),
+		url('/sky/backdrop-dark.avif') center / cover no-repeat,
+		linear-gradient(#0f1b22 0%, #1e2930 60%, #484a4b 100%);
 	--fg: #f2f2f2;
 	--fg-dim: #f2f2f233;
 	--surface: #f2f2f2;

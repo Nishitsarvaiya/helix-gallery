@@ -82,7 +82,12 @@ export default class Experience {
     this.renderer = new Renderer(this)
     this.postprocessing = new PostProcessing(this)
     this.resources = new Resources(
-      projects.map((p) => ({ name: p.slug, type: 'texture' as const, path: p.texture })),
+      [
+        ...projects.map((p) => ({ name: p.slug, type: 'texture' as const, path: p.texture })),
+        // What the beads and cards reflect, per theme (World.setColor). A few KB; both up front, so switching is instant.
+        { name: 'sky-light', type: 'texture' as const, path: '/sky/light.avif', wraps: true },
+        { name: 'sky-dark', type: 'texture' as const, path: '/sky/dark.avif', wraps: true },
+      ],
       // Upload each texture to the GPU as soon as it loads (idle time), not on
       // the first frame that draws it (mid-reveal). See Resources.ts.
       (texture) => this.renderer.instance.initTexture(texture),

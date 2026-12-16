@@ -83,6 +83,6 @@ void main() {
 
   smoke += (billows - smoke) * (1.0 - exp(-REFILL * uDelta));
   smoke *= mix(1.0, exp(-CLEAR * uDelta), card);
-  gl_FragColor = vec4(smoke, pushed, 1.0);
+  gl_FragColor = vec4(smoke, pushed, card); // card: for sunlight.glsl
 #endif
 }

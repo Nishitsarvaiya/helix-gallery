@@ -1,7 +1,7 @@
-import { ImageBitmapLoader, Texture, TextureLoader } from 'three'
+import { ImageBitmapLoader, RepeatWrapping, Texture, TextureLoader } from 'three'
 import EventEmitter from './utils/EventEmitter'
 
-export type Source = { name: string; type: 'texture'; path: string }
+export type Source = { name: string; type: 'texture'; path: string; /** Its left and right edges join up (a sky). */ wraps?: boolean }
 
 /** A loaded texture whose image has a known size (`.width` / `.height` type-check). */
 export type ImageTexture = Texture<ImageBitmap | HTMLImageElement>
@@ -72,6 +72,7 @@ export default class Resources extends EventEmitter {
     // texel as-is, without three's colorspace chunk, so leaving the data
     // untouched shows the sRGB image exactly as authored.
     texture.generateMipmaps = true
+    if (source.wraps) texture.wrapS = RepeatWrapping
     this.prepare?.(texture)
     this.items[source.name] = texture
     this.loaded++

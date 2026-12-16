@@ -8,6 +8,8 @@ uniform float uScrollSpeed; // Controls.velocity, roughly -2..2
 uniform float uBreak;       // 0 = whole card, 1 = broken into grain
 
 varying vec2 vUv;
+varying vec3 vNormalWorld; // for the reflection
+varying vec3 vLook;        // from the camera to here
 
 void main() {
   // Room around the card for the grain it sheds (card units: 1.7 x 1). None at rest.
@@ -22,6 +24,11 @@ void main() {
   // 1) Bow each card outward like a curved screen: z = 0 at the left/right
   //    edges, 0.2 in the middle. sin(0..PI) is a cheap arch.
   p.z = sin(cardUv.x * PI) * 0.2;
+
+  // Which way this bit of the arch faces. The card is 1.7 wide, hence the slope's scale.
+  float slope = 0.2 * PI * cos(cardUv.x * PI) / length(modelMatrix[0].xyz);
+  vNormalWorld = normalize(modelMatrix[2].xyz) - normalize(modelMatrix[0].xyz) * slope;
+  vLook = (modelMatrix * vec4(p, 1.0)).xyz - cameraPosition;
 
   vec4 viewPosition = viewMatrix * modelMatrix * vec4(p, 1.0);
 
