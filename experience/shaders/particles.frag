@@ -19,14 +19,14 @@ vec3 softLight(vec3 a, vec3 b) {
 }
 
 // The shine on a soap bubble or a pearl, for a surface facing `n`: a bright window, a
-// cool and a warm glow on opposite sides, a dim middle and a thin light rim. The glows are
-// almost neutral, so they don't tint the site's greys.
+// soft glow on two opposite sides, a dim middle and a thin light rim. All pure grey, so it
+// never tints a bead.
 vec3 pearl(vec3 n) {
-  vec3 c = vec3(0.31, 0.31, 0.33);
-  c += vec3(0.95, 0.97, 1.0) * smoothstep(0.72, 0.97, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));
-  c += vec3(0.48, 0.53, 0.62) * pow(max(dot(n, normalize(vec3(0.85, 0.3, 0.25))), 0.0), 2.5) * 0.75;
-  c += vec3(0.68, 0.52, 0.44) * pow(max(dot(n, normalize(vec3(-0.3, -0.9, 0.3))), 0.0), 2.5) * 0.7;
-  c += vec3(0.78, 0.78, 0.82) * pow(1.0 - n.z, 3.0) * 0.5;
+  vec3 c = vec3(0.31);
+  c += vec3(0.97) * smoothstep(0.72, 0.97, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));
+  c += vec3(0.53) * pow(max(dot(n, normalize(vec3(0.85, 0.3, 0.25))), 0.0), 2.5) * 0.75;
+  c += vec3(0.55) * pow(max(dot(n, normalize(vec3(-0.3, -0.9, 0.3))), 0.0), 2.5) * 0.7;
+  c += vec3(0.79) * pow(1.0 - n.z, 3.0) * 0.5;
   return c;
 }
 
@@ -50,9 +50,9 @@ void main() {
   vec3 color = mix(vColor, softLight(vColor, min(sheen, 1.0)), 0.85);
   color += sheen * sheen * 0.16;
 
-  // A few beads glint white now and then.
+  // A few beads glint faintly now and then.
   float glint = pow(vRandom.x, 10.0) * smoothstep(0.55, 1.0, sin(uClock * 2.2 + vRandom.y * 40.0));
-  color = mix(color, vec3(1.0), glint * 0.6 * uDark);
+  color = mix(color, vec3(1.0), glint * 0.2 * uDark);
 
   color *= vShade;
   // Extra contrast, so colours are deep and only the highlights are light. Gentler on a

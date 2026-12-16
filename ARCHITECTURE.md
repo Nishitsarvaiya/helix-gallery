@@ -39,7 +39,6 @@ Experience (singleton)
 ├── Logics         event bridge to Vue
 ├── Camera         static at z=8; FOV 35° → 45° under 900px
 ├── Renderer       transparent (premultiplied), no stencil, no shadows, no tone mapping
-├── GridBackdrop   cylinder grid behind the helix, turns and bends with it
 ├── PostProcessing EffectComposer: RenderPass + one edge-fade ShaderPass
 ├── Resources      loads 512px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
@@ -114,7 +113,7 @@ down naturally as the spiral coasts to a stop.
   ordinary rounded corners back.
 
 **Breaking up** (`World.updateGrain()`, `plane.vert` / `plane.frag`): while scrolling,
-cards fall apart into the clouds' grain and settle back in about half a second. Same
+cards fall apart into the clouds' grain and settle back over about two seconds. Same
 pixel grid and dither as `clouds.frag`, so card and cloud flicker as one. Each grain
 shows one colour, trails behind the movement by a random amount and may drop out, edges
 first. The vertex shader widens the quad to make room for shed grain. Skipped at rest
@@ -123,22 +122,13 @@ and under `prefers-reduced-motion`.
 **Swept off** (`CardGrains.ts`, `grainsSim.frag`, `grains.vert`): each card is also a grid
 of 160 x 94 grains. A texture holds how far each is from its place; every frame the
 headwind and the clouds' currents push it and a pull brings it home. Grains that are away
-are drawn as points in their spot's colour, and `plane.frag` discards the pixels they
-left, so pixels move instead of being copied. `grainsSim.frag` repeats the card layout of
+are drawn as points in their spot's colour, and `plane.frag` fades out the cells they
+left, so pixels move instead of being copied. After a stop the pull home starts weak and
+differs per grain, so they float a moment and trickle back. `grainsSim.frag` repeats the card layout of
 `ProjectPlane.update()`, `grains.vert` the bends of `plane.vert`. Asleep once all are home.
 
 `edgeFade.frag`: top/bottom 30% faded to TRANSPARENT (rgb and alpha both scaled,
-since the target is premultiplied), so cards dissolve into the page and grid.
-
-**Background grid** (`GridBackdrop.ts`, `grid.vert` / `grid.frag`): the far half of
-an open cylinder (radius 5.5, BackSide) around the helix axis, a concave backdrop.
-Vertical lines turn the same way as the spiral but at only `FOLLOW` (10%) of its
-speed, a barely-there parallax drift; the other line family is helical at the
-spiral's own pitch (`VERTICAL_GAP / ANGLE_GAP`), so it runs parallel to the card path. Cell counts
-are rounded to whole numbers per turn, so it wraps seamlessly. The vertex shader repeats
-`plane.vert`'s y² column curve (plus a `FOLLOW`-scaled scroll drag), so grid and
-cards bend together. 8% of `--fg`, screen-space elliptical vignette, AA from `fwidth`; dims to
-40% in list view. One draw call, drawn first, no depth writes.
+since the target is premultiplied), so cards dissolve into the page.
 
 `cursor.vert` / `cursor.frag` (the list-view cursor card, below)
 - `sin(uv·π)` bend from how far the card lags the cursor, so the middle trails the motion.
@@ -171,6 +161,9 @@ All motion in the scene is target + damped lerp, never GSAP. Interrupting is fre
 Thousands of pearly beads swirl in the centre, in place of an axis. Scrolling carries
 them in the cards' screw motion, so the whole column reads as climbing or sinking.
 
+- **Tornado:** beads sit on the wall of a funnel (`FOOT`, `TOP`), gathered into three
+  bands that wind tighter toward the foot (`twistAt()`), and its axis bends and wanders.
+  The shape stands still while beads travel up or down through it with the scroll.
 - **Stateless beads:** a position is a formula of its start, the time and the scroll
   offset, all in `particles.vert`. Only the cursor's fluid is simulated.
 - **Swirl:** three steps through a divergence-free flow (six sines), big bends to small
@@ -188,9 +181,8 @@ them in the cards' screw motion, so the whole column reads as climbing or sinkin
 - **Look:** each point is shaded as a ball (`particles.frag`) with a procedural pearly
   sheen that rocks gently (`pearl()`, blended as soft light), and a few glint white.
   Volume comes from shading the column as one shape, not from shadow maps.
-- **Colour:** a ramp per theme (`COLORS_*`): the site's greys, with cluster hearts in
-  `--accent`. The
-  cluster pattern is fixed to the column, so blooms travel with the scroll.
+- **Colour:** a ramp per theme (`COLORS_*`): dark greys, with black cluster
+  hearts. The cluster pattern is fixed to the column, so blooms travel with the scroll.
 - `particles.vert` repeats `plane.vert`'s column curve: **change it in both files**.
 
 ### Clouds and fog (`Fog.ts`, `FogField.ts`, `FluidSolver.ts`)
@@ -209,6 +201,9 @@ A shell of clouds (`Fog.STYLE`; `'fog'` is a cheaper plain haze) around the spir
   the sun light each point. The simulation also stores how far each bit has been pushed,
   so the billows travel with the cloud. Light can't be baked ahead, since the shape
   changes every frame. Jittered rays are smoothed by blending with the last frame.
+- **Funnel** (`FUNNEL`): the cloud shell is tapered a little like the bead tornado: closer in
+  at the foot, wider at the top. It doesn't turn with the scroll; only the cards and the
+  currents they make move it.
 - **Layers:** rays march through the shell into a 540-row image (fog: 360). It's kept
   as four layers (outside/inside the cards' radius, near/far side), because solid things
   only sit between those. `edgeFade.frag` uses the scene's depth to put each layer in
@@ -223,8 +218,8 @@ in `nuxt.config.ts` sets `data-theme` before first paint (saved choice in
 localStorage, else `prefers-color-scheme`), so there's no flash. `ThemeButton.vue`
 toggles it through `useThemeStore`, and `ExperienceCanvas.vue` then calls
 `experience.setColors()` with the new `--fg` (the bead column only reads light/dark from it). The canvas is
-transparent, so the background is plain CSS and switches with the page; the grid
-takes `--fg` as its line colour, and the fog has a pair of greys per theme. The card photos don't change.
+transparent, so the background is plain CSS and switches with the page.
+The beads and the clouds have a set of greys per theme. The card photos don't change.
 
 The switch itself is a View Transition revealed as a **feathered circle** from the
 button (1.4 s, sine-like in-out): `::view-transition-new(root)` gets a radial-gradient
@@ -253,7 +248,7 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 2. **Pause, don't hide.** Off the home page the loop is *cancelled* (`Time.pause()`)
    500ms after leaving, which is just enough for the hide animation. Zero GPU/JS cost
    while reading a project.
-3. **Tiny scene.** 21 cards + 1 cursor card + 1 bead column + 1 grid, one shared `PlaneGeometry` for the cards,
+3. **Tiny scene.** 21 cards + 1 cursor card + 1 bead column, one shared `PlaneGeometry` for the cards,
    one shader program for them (21 materials with identical source share the compiled
    program), no lights, no shadows, no tone mapping, no stencil.
 4. **Small textures, decoded off-thread.** 512px JPGs for the GPU, decoded with

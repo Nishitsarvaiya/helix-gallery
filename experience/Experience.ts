@@ -51,7 +51,7 @@ export default class Experience {
   world: World | null = null
   cursor: CursorPlane | null = null
   isActive = true
-  /** Current page text colour (CSS --fg). Used by the bead column and the grid. */
+  /** Current page text colour (CSS --fg). The bead column and the clouds pick their greys by it. */
   fgColor = '#101114'
 
   static get(): Experience | null {
@@ -77,7 +77,7 @@ export default class Experience {
     this.camera = new Camera(this)
     // The canvas is transparent (Renderer.ts) and the edges fade to transparent
     // (edgeFade.frag), so the scene no longer needs the page's bg colour at all:
-    // the page itself shows through. Only --fg is used (the bead column and the grid).
+    // the page itself shows through. Only --fg is used (the bead column and the clouds).
     this.fgColor = colors.fg
     this.renderer = new Renderer(this)
     this.postprocessing = new PostProcessing(this)
@@ -98,7 +98,7 @@ export default class Experience {
 
   /**
    * Theme switch: recolour what in the scene copies a page colour. With the
-   * transparent canvas that's only the bead column and the grid (--fg); the background is the
+   * transparent canvas that's only the bead column and the clouds (--fg); the background is the
    * page itself. The cards are photos and don't change.
    */
   setColors({ fg }: { fg: string }) {
@@ -114,7 +114,6 @@ export default class Experience {
     this.camera.resize()
     this.renderer.resize()
     this.postprocessing.resize()
-    this.world?.grid.resize()
     this.world?.column.resize()
     this.world?.fog.resize()
     this.world?.cardGrains.resize()

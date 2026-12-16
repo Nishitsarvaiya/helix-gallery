@@ -1,6 +1,5 @@
 import { PlaneGeometry, Raycaster, Uniform, Vector2, Vector3 } from 'three';
 import ProjectPlane from './ProjectPlane';
-import GridBackdrop from './GridBackdrop';
 import ParticleColumn from './ParticleColumn';
 import Fog from './Fog';
 import CardGrains from './CardGrains';
@@ -29,8 +28,6 @@ export default class World {
 
   /** Swirling column of beads in the centre, driven by the scroll. */
   column: ParticleColumn;
-  /** Background grid wrapped around the helix; turns and bends with it. */
-  grid: GridBackdrop;
   /** Fog around the spiral, stirred by the cards. Drawn by PostProcessing. */
   fog: Fog;
   /** The cards' pixels, swept off by the clouds' currents while scrolling. */
@@ -87,7 +84,6 @@ export default class World {
     });
 
     this.column = new ParticleColumn(experience);
-    this.grid = new GridBackdrop(experience);
     this.fog = new Fog(experience);
 
     // Start on the current tooth, so building the world doesn't click.
@@ -215,7 +211,6 @@ export default class World {
     const shown = 1 - hidden / this.planes.length;
     const { scrollOffset, velocity } = this.experience.controls;
     this.column.update(scrollOffset, velocity, shown);
-    this.grid.update(scrollOffset, velocity, shown);
     this.fog.update(scrollOffset, velocity, shown);
     this.cardGrains.update(this.fog.field, scrollOffset, velocity, shown);
     this.updateGrain(velocity);
@@ -227,8 +222,8 @@ export default class World {
     const { time, sizes } = this.experience;
     const { uBreak, uDrift, uCell, uFrame } = this.grain;
     const broken = 1 - Math.exp(-Math.abs(velocity) / World.BREAK_AT);
-    // Breaks up quickly, settles over about half a second.
-    uBreak.value = lerp(uBreak.value, broken, damp(broken > uBreak.value ? 0.2 : 0.09, time.delta, 0.06));
+    // Breaks up quickly, comes together again over about two seconds.
+    uBreak.value = lerp(uBreak.value, broken, damp(broken > uBreak.value ? 0.2 : 0.03, time.delta, 0.06));
     if (uBreak.value < 0.002) uBreak.value = 0; // fully sharp again
     this.drift = lerp(this.drift, Math.sign(velocity) * broken, damp(0.12, time.delta, 0.06));
     // Scrolling forward moves a card toward its own right and a little down.
@@ -252,7 +247,6 @@ export default class World {
   /** Theme switch (Experience.setColors). */
   setColor(fg: string) {
     this.column.setColor(fg);
-    this.grid.setColor(fg);
     this.fog.setColor(fg);
   }
 
@@ -264,7 +258,6 @@ export default class World {
     this.planes.forEach((p) => p.dispose());
     this.geometry.dispose();
     this.column.dispose();
-    this.grid.dispose();
     this.fog.dispose();
   }
 }

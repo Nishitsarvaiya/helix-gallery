@@ -35,13 +35,15 @@ export default class Fog {
   static readonly COVER = 0.8;         // how much sky they fill; 0.7 = a few puffs, 1.2 = overcast
   static readonly FRONT_CUT = 0.24;     // how much smaller they are in front of the spiral
   static readonly THICKNESS = 5;        // lower = wispier, higher = more solid
+  static readonly SPREAD = 1;           // how far they reach out to the sides and back. 0 = close around the spiral
+  static readonly FUNNEL = 1;           // how much they taper like the tornado, foot to top. 0 = not at all
   static readonly HISTORY = 0.7;        // blending with earlier frames: smoother, but smears
   // Fog
   static readonly FRONT = 0.45;         // share of it allowed in front of the cards
 
   /** [in shadow, lit]. On the white page it's the shadows that draw the shapes. */
-  static readonly COLORS_LIGHT = ['#8e96b8', '#f7f8fc'] as const;
-  static readonly COLORS_DARK = ['#1a1d2c', '#c3c9de'] as const;
+  static readonly COLORS_LIGHT = ['#5e5e5e', '#d2d2d2'] as const;
+  static readonly COLORS_DARK = ['#1f1f1f', '#cacaca'] as const;
 
   readonly shadow = new Color();
   readonly lit = new Color();
@@ -88,6 +90,8 @@ export default class Fog {
         FIELD_HEIGHT: FogField.HEIGHT.toFixed(5),
         FRONT: Fog.FRONT.toFixed(5),
         COVER: Fog.COVER.toFixed(5),
+        FUNNEL: Fog.FUNNEL.toFixed(5),
+        SPREAD: Fog.SPREAD.toFixed(5),
         FRONT_CUT: Fog.FRONT_CUT.toFixed(5),
         THICKNESS: Fog.THICKNESS.toFixed(5),
       },
@@ -145,7 +149,7 @@ export default class Fog {
     this.hasHistory = true;
     this.targets.reverse();
     u.uSmoke!.value = this.field.texture;
-    u.uDrag!.value = velocity * 1.27; // a card's average sideways drag, see grid.vert
+    u.uDrag!.value = velocity * 1.27; // a card's average sideways drag, as in plane.vert: the mean of 2.0 * sin over a card
     u.uOpacity!.value = this.amount;
     renderer.setRenderTarget(this.targets[0]!);
     this.quad.render(renderer);

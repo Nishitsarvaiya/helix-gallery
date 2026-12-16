@@ -12,7 +12,7 @@ import type Experience from './Experience';
  *
  * Every card is divided into a grid of grains. A texture holds how far each grain is from
  * its place on the card; every frame the headwind and the fluid (FogField) push it, and a
- * pull brings it home (grainsSim.frag). A grain that's away is drawn as a small square
+ * pull brings it home (grainsSim.frag). A grain that's away is drawn as a small soft
  * point in the colour of its spot (grains.vert), and plane.frag leaves a hole where it
  * belongs. So pixels are moved, never copied, and the card always becomes whole again.
  *
@@ -20,12 +20,14 @@ import type Experience from './Experience';
  * it sleeps once everything is back in place.
  */
 export default class CardGrains {
-  static readonly GRID: [number, number] = [120, 70];      // grains per card
+  static readonly GRID: [number, number] = [160, 94];      // grains per card
   static readonly GRID_SMALL: [number, number] = [96, 56]; // screens under 900px
-  static readonly SWEEP: number = 1; // how easily they're carried off. 0 = they stay put
+  static readonly SWEEP: number = 0.8; // how easily they're carried off. 0 = they stay put
   static readonly LOOSE = 1;     // share of the card that can come loose, roughly
-  static readonly HOLD = 0.3;      // wind they resist before letting go, world units/s
-  static readonly RETURN = 1.3;    // pull back home, per second
+  static readonly HOLD = 0.55;      // wind they resist before letting go, world units/s
+  static readonly PULL = 2;        // pull home against the wind, per second: higher = shorter trails
+  static readonly RETURN = 3;   // pull home once the spiral has stopped, per second: lower = slower
+  static readonly LINGER_MS = 200; // after a stop they float this long before that takes hold
   static readonly SLEEP_MS = 7000; // after the last movement; by then all are home
 
   /** Shared with every card's material (plane.frag makes the holes). */
@@ -38,6 +40,7 @@ export default class CardGrains {
   private state: [WebGLRenderTarget, WebGLRenderTarget];
   private sim: ShaderMaterial;
   private quad: FullScreenQuad;
+  private calm = 0; // 0 = only just stopped, 1 = fully settled down
   private idle = Infinity; // ms since the spiral last moved
   // prefers-reduced-motion: the cards stay whole.
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,6 +71,7 @@ export default class CardGrains {
         uCount: new Uniform(count),
         uTime: new Uniform(0),
         uDelta: new Uniform(0),
+        uCalm: new Uniform(0),
       },
       defines: {
         FIELD_HEIGHT: FogField.HEIGHT.toFixed(5),
@@ -78,6 +82,7 @@ export default class CardGrains {
         LOOSE: CardGrains.LOOSE.toFixed(5),
         HOLD: CardGrains.HOLD.toFixed(5),
         RETURN: CardGrains.RETURN.toFixed(5),
+        PULL: CardGrains.PULL.toFixed(5),
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: simShader,
@@ -119,8 +124,8 @@ export default class CardGrains {
       defines: { RADIUS: ProjectPlane.RADIUS.toFixed(5), ROWS: this.rows.toFixed(1) },
       vertexShader,
       fragmentShader,
-      // Solid squares, drawn before the cards and into the depth buffer, like the beads.
-      blending: NoBlending,
+      // Soft dots. They still write depth, so the clouds know they're there.
+      transparent: true,
     });
     const points = new Points(this.geometry, material);
     points.frustumCulled = false; // they leave the card's bounds
@@ -151,6 +156,9 @@ export default class CardGrains {
     u.uScroll!.value = ((scrollOffset % this.count) + this.count) % this.count; // small numbers: keeps float precision
     u.uTime!.value = (time.elapsed / 1000) % 1000;
     u.uDelta!.value = Math.min(time.delta, 33) / 1000;
+    // Rises slowly after a stop, and drops again as soon as the spiral moves.
+    this.calm = Math.abs(velocity) > 0.004 ? 0 : Math.min(this.calm + time.delta / CardGrains.LINGER_MS, 1);
+    u.uCalm!.value = this.calm;
     renderer.instance.setRenderTarget(this.state[1]);
     this.quad.render(renderer.instance);
     renderer.instance.setRenderTarget(null);

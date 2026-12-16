@@ -12,6 +12,7 @@ uniform float uScroll;      // in cards, 0..uCount
 uniform float uCount;       // cards on the spiral
 uniform float uTime;
 uniform float uDelta;       // seconds
+uniform float uCalm;        // 0 = moving or only just stopped, 1 = settled down
 
 varying vec2 vUv;
 
@@ -62,10 +63,18 @@ void main() {
   away += wind * loose * SWEEP * uDelta;
 
   // Home again: a pull, plus a steady grip that light wind can't overcome and that
-  // makes the last bit of the way finish instead of creeping.
-  away *= exp(-RETURN * uDelta);
+  // makes the last bit of the way finish instead of creeping. Firm while the card moves,
+  // or the trails would never end. After a stop it lets go, then gathers gently, and
+  // sooner for some grains than for others, so they trickle in.
+  float speed = length(uCardFlow) * FIELD_HEIGHT;
+  float windy = speed / (speed + 0.4);
+  float own = hash(cell * 1.7 + index * 57.0 + 9.0);
+  float ease = uCalm * uCalm * (3.0 - 2.0 * uCalm);
+  float pull = mix(RETURN * mix(0.6, 1.4, own) * mix(0.12, 1.0, ease), PULL, windy);
+  float grip = mix(0.1 * ease, HOLD, windy) * (0.15 + 0.85 * loose);
+  away *= exp(-pull * uDelta);
   float far = length(away);
-  away *= max(far - HOLD * (0.15 + 0.85 * loose) * uDelta, 0.0) / max(far, 1e-5);
+  away *= max(far - grip * uDelta, 0.0) / max(far, 1e-5);
 
   gl_FragColor = vec4(away, 0.0, 1.0);
 }

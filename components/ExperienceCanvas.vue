@@ -12,7 +12,7 @@ const router = useRouter()
 const audio = useAudio()
 const theme = useThemeStore()
 
-/** The current theme's text colour (CSS --fg), for the bead column and the grid. */
+/** The current theme's text colour (CSS --fg), for the bead column and the clouds. */
 function pageColors() {
   return { fg: getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#101114' }
 }

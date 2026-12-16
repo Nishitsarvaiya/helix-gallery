@@ -2,6 +2,10 @@
 
 #define SPAN 8.0        // height of the column; taller than the view, so the wrap is off-screen
 #define SHAPE_FOLLOW 0.8 // how much of the spiral's climb the swirls themselves take
+// The tornado's height: its foot and top sit just inside the faded edges of the screen.
+#define FOOT_Y -1.9     // these two: keep in sync with clouds.frag
+#define TOP_Y 2.1
+#define ARMS 3.0        // spiral bands winding up its wall
 #define DRAG 0.8        // sideways drag while scrolling; the cards' is 2.0 (plane.vert)
 
 // position = start: (angle, height 0..1, radius)
@@ -36,6 +40,17 @@ vec3 turn(vec3 p, float angle) {
   return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
 }
 
+// 0 at the tornado's foot, 1 at its top.
+float heightIn(float y) {
+  return (y - FOOT_Y) / (TOP_Y - FOOT_Y);
+}
+
+// How far around a bead has been carried by the time it's at this height: a vortex turns
+// faster the narrower it gets, so the bands wind up tightly toward the foot.
+float twistAt(float y) {
+  return -4.0 * exp(-3.0 * heightIn(y));
+}
+
 vec4 toView(vec3 world) {
   vec4 view = viewMatrix * vec4(world, 1.0);
   view.x += world.y * world.y * 0.05 + uScrollSpeed * DRAG; // same column curve as plane.vert
@@ -46,10 +61,18 @@ void main() {
   // --- Where the scroll has carried it: the cards' screw motion (turn + climb) ---
   // Some beads keep up with the cards, others lag, so the column shears as it moves.
   float follow = mix(0.6, 1.0, aRandom.y);
-  float angle = position.x - uScrollOffset * ANGLE_GAP * follow + uTime * 0.6;
+  float spin = uTime * 0.6 - uScrollOffset * ANGLE_GAP * SPIN; // the whole vortex
+  float angle = position.x - uScrollOffset * ANGLE_GAP * SPIN * follow + uTime * 0.6;
   float y = position.y * SPAN - uScrollOffset * VERTICAL_GAP * follow + uTime * 0.25;
   y = mod(y, SPAN) - SPAN * 0.5;
-  float radius = position.z * mix(0.4, 1.0, uShown) * (1.0 + 0.35 * uStir);
+
+  // --- Funnel: a thin foot opening into a wide top ---
+  float up = clamp(heightIn(y), 0.0, 1.0);
+  float wall = RADIUS * mix(FOOT, TOP, pow(up, 1.9)) * mix(0.4, 1.0, uShown) * (1.0 + 0.2 * uStir);
+  float radius = wall * mix(0.55, 1.0, position.z / RADIUS); // mostly wall, hollow inside
+  // Gather the beads into bands that climb the wall.
+  angle += twistAt(y);
+  angle -= 0.28 * sin(ARMS * (angle - spin - twistAt(y)));
 
   if (aRandom.w > 0.5) {
     // Outer streams: three ribbons at the cards' own pitch, so beads climb alongside the
@@ -57,13 +80,19 @@ void main() {
     angle = aRandom.w * 2.0944 + y * (ANGLE_GAP / VERTICAL_GAP) + uTime * 0.8
       + 0.35 * sin(position.x) + 0.2 * sin(uTime * 2.0 + position.x * 3.0);
     y += 0.12 * cos(position.x);
+    // Just outside the wall: debris flung around the foot, loose wisps at the top.
+    radius = wall * 1.15 + (position.z - RADIUS) * mix(0.7, 0.2, up) * uShown;
   }
   vec3 start = vec3(cos(angle) * radius, y, sin(angle) * radius);
 
   // The column winds around its axis like a loose rope. The winding travels with the
   // scroll, opens up while you scroll and relaxes when you stop.
   float wind = y * 1.5 + uScrollOffset * ANGLE_GAP * 0.5 + length(start.xz) * 1.5 + uTime;
-  start.xz += vec2(cos(wind), sin(wind)) * SPIRAL * (0.35 + 0.65 * uStir) * uShown * (aRandom.w > 0.5 ? 0.4 : 1.0);
+  start.xz += vec2(cos(wind), sin(wind)) * SPIRAL * (0.35 + 0.65 * uStir) * uShown * (aRandom.w > 0.5 ? 0.4 : 1.0) * mix(0.4, 1.0, up);
+  // The whole funnel leans and bends, its foot wandering the most.
+  float sway = uScrollOffset * 0.25 + uTime * 0.8;
+  vec2 axis = vec2(sin(y * 1.1 + sway), cos(y * 0.9 + sway * 0.7)) * SWAY * mix(1.0, 0.25, up) * uShown;
+  start.xz += axis;
   // A few stragglers trail far behind the rest, then catch up.
   start.y += clamp(uScrollSpeed * 3.0, -1.0, 1.0) * pow(aRandom.y, 10.0);
 
@@ -112,7 +141,7 @@ void main() {
 
   // --- Streak: how far it moved on screen over the last STREAK frames ---
   float moved = uScrollSpeed * follow * STREAK;
-  vec3 before = turn(p, moved * ANGLE_GAP);
+  vec3 before = turn(p, moved * (ANGLE_GAP * SPIN + VERTICAL_GAP * (twistAt(p.y + 0.05) - twistAt(p.y - 0.05)) * 10.0));
   before.y += moved * VERTICAL_GAP;
   vec4 viewBefore = toView(before);
   viewBefore.xyz += carried;
@@ -129,20 +158,20 @@ void main() {
 
   // --- Light on the column as a whole: this is what gives the cloud its volume ---
   // Lit from the upper left; the far side and the inside fall into shadow.
-  vec3 outward = normalize(vec3(p.x, (p.y - start.y) * 1.5, p.z) + 1e-4);
+  vec3 outward = normalize(vec3(p.x - axis.x, (p.y - start.y) * 1.5, p.z - axis.y) + 1e-4);
   float lit = 0.5 + 0.5 * dot(outward, normalize(vec3(-0.5, 0.6, 0.62)));
-  float depth = smoothstep(0.05, 0.42, length(p.xz)); // 0 deep inside, 1 at the surface
+  float depth = smoothstep(0.35, 0.95, length(p.xz - axis) / wall); // 0 deep inside, 1 at the surface
   // Gentle: the beads' own sheen and colour do most of the work.
   vShade = mix(0.5, 1.0, smoothstep(0.1, 0.75, lit)) * mix(0.55, 1.0, depth);
   vShade *= mix(1.0, 0.65, smoothstep(7.6, 9.4, clip.w)); // farther = dimmer (the axis is at 8)
 
-  // --- Colour: clusters: accent-coloured hearts in a cloud of greys ---
+  // --- Colour: clusters: black hearts in a cloud of dark greys ---
   // The cluster pattern is fixed to the column, so whole blooms rise and sink with the
   // scroll. Each bead strays a little, which keeps the colours mixed instead of banded.
   vec3 c = p + climb;
   float bloom = sin(c.y * 2.1 + 1.3 * sin(c.x * 2.6 + 0.8)) + 0.7 * sin(c.y * 3.7 + c.z * 3.1 + 2.0) + 0.4 * sin(c.x * 6.0 - c.y * 5.0);
   float heat = 0.4 + 0.25 * bloom + 0.3 * (aRandom.z - 0.5);
-  heat -= 0.45 * smoothstep(0.45, 1.3, length(start.xz)); // cooler away from the column
+  heat -= 0.45 * smoothstep(1.15, 2.2, length(start.xz - axis) / wall); // cooler away from the wall
   heat = clamp(heat, 0.0, 0.999) * 4.0;
   int step0 = int(floor(heat));
   vec3 from = uRamp[0];

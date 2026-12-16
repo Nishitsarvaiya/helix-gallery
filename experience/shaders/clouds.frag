@@ -7,7 +7,9 @@
 #define CARDS 2.77       // how far from the axis the (bowed) cards are
 #define MIDDLE 2.75      // of the shell
 #define HALF_WIDTH 1.1
-#define REACH 3.95       // nothing beyond this
+// Nothing beyond these, in front of and behind the axis.
+#define FRONT_REACH 4.1
+#define BACK_REACH (4.1 + 0.8 * SPREAD)
 
 uniform sampler2D uSmoke;  // (angle / 2 PI, height) -> amount, how far it's been pushed
 uniform highp sampler3D uNoise;
@@ -20,6 +22,10 @@ uniform float uDrag;
 uniform float uOpacity;
 uniform float uTime;
 
+// The tornado's height: keep in sync with particles.vert.
+#define FOOT_Y -1.9
+#define TOP_Y 2.1
+
 varying vec2 vUv;
 
 layout(location = 0) out vec4 outLight; // light per layer, already times its alpha
@@ -31,8 +37,16 @@ const vec3 SUN = normalize(vec3(-0.55, 0.7, 0.45));
 // bit of cloud came from, so its surface detail travels with it instead of sliding past.
 float bodyAt(vec3 p, out vec3 q) {
   q = p;
+
+  // Shaped a little like the tornado in the middle: closer in at its foot, wider at its
+  // top. Only the shape: the clouds don't turn or lean with the scroll.
+  float up = smoothstep(FOOT_Y, TOP_Y, p.y);
+  // Spread out to the sides and the back, but not toward the camera: in front, bigger
+  // clouds would only cover the cards.
   float r = length(p.xz);
-  float h = (r - MIDDLE) / HALF_WIDTH;
+  float spread = SPREAD * (1.0 - smoothstep(-0.2, 0.7, p.z / max(r, 0.001)));
+  float middle = MIDDLE + 0.35 * spread + FUNNEL * mix(-0.6, 0.25, up);
+  float h = (r - middle) / (HALF_WIDTH + 0.45 * spread);
   if (abs(h) > 1.0) return -1.0;
   vec4 smoke = texture2D(uSmoke, vec2(atan(p.z, p.x) / TAU, p.y / FIELD_HEIGHT + 0.5));
   float turn = -smoke.y / MIDDLE;
@@ -67,7 +81,7 @@ float shadowAt(vec3 p) {
 
 void main() {
   vec2 ray = (vUv * 2.0 - 1.0) * uView;
-  float stepZ = 2.0 * REACH / float(STEPS);
+  float stepZ = (FRONT_REACH + BACK_REACH) / float(STEPS);
   float stepLength = stepZ * length(vec3(ray, 1.0));
 
   // Start each ray at a slightly different depth, changing every frame; blending with
@@ -78,7 +92,7 @@ void main() {
   vec4 through = vec4(1.0); // how much still gets through each layer
 
   for (int i = 0; i < STEPS; i++) {
-    float z = REACH - (float(i) + jitter) * stepZ;
+    float z = FRONT_REACH - (float(i) + jitter) * stepZ;
     float far = 8.0 - z; // the camera is at z = 8
     vec3 p = vec3(ray * far, z);
     p.x -= p.y * p.y * 0.05 + uDrag; // undo the column curve of plane.vert

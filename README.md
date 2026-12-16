@@ -34,7 +34,7 @@ experience/            plain TS + Three, no Vue
   Fog.ts               draws the clouds (or fog) around the spiral
   noiseVolume.ts       3D noise for the clouds
   CursorPlane.ts       list-view cursor image (bends, wipes between projects)
-  shaders/             plane, grains, grainsSim, cursor, grid, particles, fluid, fogSim, fog, clouds, noise3d, edgeFade, fullscreen
+  shaders/             plane, grains, grainsSim, cursor, particles, fluid, fogSim, fog, clouds, noise3d, edgeFade, fullscreen
   utils/               EventEmitter, Sizes, Time, math
 stores/                experience (progress + gate), ui (mode, content, audio, theme)
 plugins/               lenis.client (Lenis × GSAP ticker), audio.client (Howler)

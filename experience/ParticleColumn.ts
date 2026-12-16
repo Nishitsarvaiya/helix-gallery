@@ -7,15 +7,14 @@ import { damp, lerp } from './utils/math';
 import type Experience from './Experience';
 
 /**
- * The centre of the spiral: a swirling column of thousands of small
- * pearly beads, in the site's greys with clusters of its indigo accent.
+ * The centre of the spiral: a tornado of thousands of small pearly beads, in dark greys and black.
  *
  * Scrolling drives it. The beads climb and turn with the cards, and the swirls they
  * form travel along too, so the column reads as moving UP / DOWN. The faster you
  * scroll, the more it's stirred up and the more the beads streak; then it settles.
  *
- * Every bead has a home: most in the column, which winds around the axis as you scroll,
- * and some in thin streams orbiting wider, parallel to the path of the cards. The cursor
+ * Every bead has a home: most on the wall of the funnel, gathered into bands that
+ * wind up it, and some in thin streams just outside, parallel to the path of the cards. The cursor
  * stirs an invisible fluid (FluidField.ts); its currents carry beads off, and they ease
  * back home as the water settles.
  *
@@ -27,10 +26,14 @@ import type Experience from './Experience';
 export default class ParticleColumn extends Points<BufferGeometry, ShaderMaterial> {
   static readonly COUNT = 16000;
   static readonly COUNT_SMALL = 8000;   // screens under 900px
-  static readonly RADIUS = 0.4;        // of the column, before swirling (a card is 1 tall)
+  static readonly RADIUS = 0.4;        // of the tornado about halfway up, before swirling (a card is 1 tall)
+  static readonly FOOT = 1;         // width at the bottom, x RADIUS
+  static readonly TOP = 3.5;           // width at the top, x RADIUS (keep TOP x RADIUS under ~1.5: the clouds start there)
+  static readonly SPIN = 1.8;          // how fast it turns with the scroll. 1 = like the cards
+  static readonly SWAY = 0.22;         // how far it bends and its foot wanders
   static readonly SIZE = 0.9;             // bead size multiplier
   /** Clumps, gaps, stray flakes and rattle. 0 = smooth column, 1 = as designed, 2 = falling apart. */
-  static readonly ROUGH = 0;
+  static readonly ROUGH = 0.2;
   static readonly SWIRL = 0.2;            // how far the flow pulls the column out of shape
   static readonly IDLE_SPEED = 0;    // drift when nobody scrolls. 0 = still
   static readonly STIR = 4;             // scroll speed -> how stirred up (a fling is ~0.25)
@@ -39,11 +42,11 @@ export default class ParticleColumn extends Points<BufferGeometry, ShaderMateria
   static readonly ORBITERS = 0.1;       // share of beads in the outer streams
   static readonly FLUID: number = 1;    // how far the cursor's currents carry beads. 0 = off
   /**
-   * The site's own colours (main.css): greys between --bg and --fg, with --accent kept for
-   * the hearts of the clusters. From the sparse outside to the heart; 5 each.
+   * Dark greys and black. From the sparse outside to the heart of a cluster; 5 each. A
+   * little lighter on the dark page, or they'd vanish into it.
    */
-  static readonly COLORS_LIGHT = ['#c4c7ce', '#8b8f99', '#34373f', '#5566f5', '#aeb6ff'];
-  static readonly COLORS_DARK = ['#4a4f5b', '#8a8f9b', '#e2e3e6', '#5566f5', '#b9c1ff'];
+  static readonly COLORS_LIGHT = ['#5c5c5c', '#3d3d3d', '#262626', '#000000', '#141414'];
+  static readonly COLORS_DARK = ['#6a6a6a', '#505050', '#3a3a3a', '#000000', '#1c1c1c'];
 
   // prefers-reduced-motion: no drifting on its own; it still follows the scroll.
   private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,6 +71,11 @@ export default class ParticleColumn extends Points<BufferGeometry, ShaderMateria
       defines: {
         VERTICAL_GAP: ProjectPlane.VERTICAL_GAP.toFixed(5),
         ANGLE_GAP: ProjectPlane.ANGLE_GAP.toFixed(5),
+        RADIUS: ParticleColumn.RADIUS.toFixed(5),
+        FOOT: ParticleColumn.FOOT.toFixed(5),
+        TOP: ParticleColumn.TOP.toFixed(5),
+        SPIN: ParticleColumn.SPIN.toFixed(5),
+        SWAY: ParticleColumn.SWAY.toFixed(5),
         SWIRL: ParticleColumn.SWIRL.toFixed(5),
         SIZE: ParticleColumn.SIZE.toFixed(5),
         ROUGH: ParticleColumn.ROUGH.toFixed(5),

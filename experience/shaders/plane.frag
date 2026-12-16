@@ -76,7 +76,7 @@ void main() {
     vec2 shift = uDrift * (loose * loose * loose * TRAIL);
     shift += vec2(-uDrift.y, uDrift.x) * (sway * loose * 0.12);
     cardUv += shift / uPlaneSizes;
-    lost = 0.5 * grain + 0.5 * hash(spot + 23.0);
+    lost = mix(hash(spot + 23.0), grain, 0.25); // mostly steady, a little flicker
   }
 
   // --- object-fit: cover -------------------------------------------------
@@ -129,18 +129,20 @@ void main() {
   alpha *= smoothstep(0.1, 1.0, uRevealProgress);
 
   // --- swept off -----------------------------------------------------------
-  // This spot's grain is out there somewhere, drawn by grains.vert: leave a hole.
+  // This spot's grain is out there somewhere, drawn by grains.vert: leave a hole. Faded, not cut:
+  // the two swap over while the grain is still next to its place.
   if (uSwept > 0.0) {
     vec2 spot = clamp(cardUv, 0.001, 0.999);
-    if (length(textureLod(uGrains, (uTile + spot) / uTiles, 0.0).xy) >= 0.006) discard;
+    alpha *= 1.0 - smoothstep(0.006, 0.06, length(textureLod(uGrains, (uTile + spot) / uTiles, 0.0).xy));
   }
 
   // --- breaking up ---------------------------------------------------------
   // Each grain drops out once the loss passes its own number; the edges go first.
   if (uBreak > 0.0) {
     float edge = smoothstep(-CRUMBLE, 0.0, sdf);
-    if (lost < uBreak * mix(HOLES, 1.0, edge)) discard;
-    color.rgb *= 1.0 + (grain - 0.5) * 0.35 * uBreak; // the clouds' uneven light
+    // A wide threshold: grains thin out one after another instead of switching off.
+    alpha *= smoothstep(0.0, 0.4 * uBreak + 0.001, lost - uBreak * mix(HOLES, 1.0, edge));
+    color.rgb *= 1.0 + (grain - 0.5) * 0.15 * uBreak; // the clouds' uneven light
   }
 
   // The corners must not hide the fog behind them: no depth there either.
