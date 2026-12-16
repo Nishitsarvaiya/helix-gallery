@@ -40,10 +40,10 @@ Experience (singleton)
 ├── Camera         static at z=8; FOV 35° → 45° under 900px
 ├── Renderer       transparent (premultiplied), no stencil, no shadows, no tone mapping
 ├── PostProcessing EffectComposer: RenderPass + one edge-fade ShaderPass
-├── Resources      loads 512px textures off-thread, pre-uploads, emits progress
+├── Resources      loads 800px textures off-thread, pre-uploads, emits progress
 ├── World          built on 'ready'
-│   ├── ProjectPlane × (projects repeated to ≥ 18 slots)
-│   └── ParticleColumn  20,000 beads swirling on the helix axis, driven by the scroll; 1 draw call
+│   ├── ProjectPlane × (projects repeated to ≥ 24 slots)
+│   └── ParticleColumn  16,000 beads swirling on the helix axis, driven by the scroll; 1 draw call
 └── CursorPlane    built on 'ready'; lives in a second `overlay` scene
 ```
 
@@ -71,9 +71,9 @@ sits side-on at the right. `World.updateCentered()` picks the camera-facing card
 whose centre projects closest to the middle of the screen.
 
 Why the project list is **repeated**: 0.85 rad per card means ~7.4 cards per turn.
-With only 7 projects the wrap point (a card jumping from bottom to top) would be on
-screen. `World` repeats the list until there are at least 18 slots
-(`MIN_SLOTS`; 7 projects → 3 copies = 21 cards), so the wrap happens beyond the
+With only 11 projects the wrap point (a card jumping from bottom to top) would be on
+screen. `World` repeats the list until there are at least 24 slots
+(`MIN_SLOTS`; 11 projects → 3 copies = 33 cards), so the wrap happens beyond the
 faded edges.
 
 ### Scroll physics (Controls)
@@ -148,8 +148,7 @@ position lerps toward the mouse (`FOLLOW = 0.1`), lag becomes bend (capped at
 away, and every layer plays to the end on its own. When one reaches ~98% it covers
 the card, so it becomes the base and the layers under it are dropped. Only a sweep
 fast enough to need a 9th layer finishes the oldest early. It lives in the
-`overlay` scene, drawn after post-processing, so the edge fade never dims it and it
-gets the canvas's MSAA.
+`overlay` scene, drawn after post-processing, so the edge fade never dims it.
 
 ### Show / hide
 
@@ -248,18 +247,25 @@ hovered card. A `view-transition-name` keeps it moving during the theme reveal.
 2. **Pause, don't hide.** Off the home page the loop is *cancelled* (`Time.pause()`)
    500ms after leaving, which is just enough for the hide animation. Zero GPU/JS cost
    while reading a project.
-3. **Tiny scene.** 21 cards + 1 cursor card + 1 bead column, one shared `PlaneGeometry` for the cards,
-   one shader program for them (21 materials with identical source share the compiled
+3. **Tiny scene.** 33 cards + 1 cursor card + 1 bead column, one shared `PlaneGeometry` for the cards,
+   one shader program for them (33 materials with identical source share the compiled
    program), no lights, no shadows, no tone mapping, no stencil.
-4. **Small textures, decoded off-thread.** 512px JPGs for the GPU, decoded with
+4. **Small textures, decoded off-thread.** 800x470 AVIFs for the GPU (~310 KB for all 11), decoded with
    `ImageBitmapLoader` (not on the main thread) and uploaded with `initTexture` as they
-   arrive. The DOM gets the 1000px AVIFs (`thumbnail` / `medium`) and the 512px JPG
-   for tiny images (`small`).
+   arrive. They're cropped to the card's shape beforehand, so no hidden pixels are
+   downloaded or uploaded. The marquee and styleframes use the same files, so they're
+   already in the cache. Heroes pick between those and a 1600px AVIF with `srcset`.
 5. **DPR ≤ 2**, `delta ≤ 50ms`. The canvas is transparent (the page is the background): one
    fullscreen layer the browser blends with the page, a small fixed cost.
 6. **Effects in the shader instead of passes:** blur, corner mask, reveal, hover
    darken/zoom are all per-fragment maths in the card material. Only one post pass; the
    fog is simulated and drawn in small textures and added in that same pass.
+   The clouds cost the most, so (`Fog.ts`, `clouds.frag`): the ray march reads no texture
+   outside the shell, works out sunlight every other step, and skips it for what's barely
+   visible. The image is redrawn at most ~60 times a second, ~30 once nothing has
+   moved for 3 s, and shrinks (`LEVELS`) if scrolling drops under ~48 fps.
+   Scene and cloud targets are 8-bit, and the canvas has no MSAA (it only receives a
+   fullscreen quad and the cursor card).
 7. **`markRaw` the Experience in Pinia.** Otherwise Vue proxies every Three object
    and every `position.set()` goes through reactivity. This is the #1 Vue/Three trap.
 

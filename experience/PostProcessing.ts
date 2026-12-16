@@ -1,4 +1,4 @@
-import { Color, DepthTexture, Vector2 } from 'three'
+import { Color, DepthTexture, Vector2, WebGLRenderTarget } from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
@@ -26,7 +26,10 @@ export default class PostProcessing {
 
   constructor(private experience: Experience) {
     const { scene, camera, renderer } = experience
-    this.composer = new EffectComposer(renderer.instance)
+    this.composer = new EffectComposer(renderer.instance, new WebGLRenderTarget(1, 1)) // resize() sizes it
+    // PERF: 8 bits per channel instead of the composer's default half-float. Our shaders
+    // write finished sRGB colours in 0..1, so there's nothing to gain from more, and these
+    // are the biggest buffers on the page: half the memory and bandwidth every frame.
     this.renderPass = new RenderPass(scene, camera.instance)
     this.fadePass = new ShaderPass({
       uniforms: {
@@ -52,7 +55,7 @@ export default class PostProcessing {
     this.composer.addPass(this.fadePass)
     // The transparent clear survives the chain: RenderPass clears its target with
     // the renderer's clear colour/alpha (0,0,0,0, see Renderer.ts), and the
-    // composer's targets are RGBA (half-float), so alpha reaches edgeFade.frag.
+    // composer's targets are RGBA, so alpha reaches edgeFade.frag.
     this.resize()
   }
 

@@ -1,4 +1,4 @@
-import { Color, GLSL3, HalfFloatType, NoBlending, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget } from 'three';
+import { Color, GLSL3, NoBlending, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget } from 'three';
 import type { WebGL3DRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import FogField from './FogField';
@@ -31,6 +31,18 @@ export default class Fog {
     fog: { rows: 360, steps: 36, small: { rows: 260, steps: 36 } },
   };
 
+  /**
+   * PERF: the clouds are the heaviest thing on the page, so they're drawn no more often
+   * than the eye can tell: at most ~60 times a second (a 120 Hz screen reuses each image
+   * once), and ~30 when the spiral has been still for CALM_MS and they only drift.
+   */
+  static readonly MOVING_MS = 16;
+  static readonly DRIFTING_MS = 33;
+  static readonly CALM_MS = 3000;
+  /** If scrolling averages slower than this per frame, the image shrinks a level. */
+  static readonly SLOW_MS = 21;
+  static readonly LEVELS = [1, 0.75, 0.55];
+
   // Clouds
   static readonly COVER = 0.8;         // how much sky they fill; 0.7 = a few puffs, 1.2 = overcast
   static readonly FRONT_CUT = 0.24;     // how much smaller they are in front of the spiral
@@ -59,11 +71,17 @@ export default class Fog {
   /** [this frame, last frame] */
   private targets = [Fog.target(), Fog.target()];
   private hasHistory = false;
+  private waited = 0;    // ms since the clouds were last drawn
+  private calm = 0;      // ms since anything moved them
+  private lastShown = 0;
+  private level = 0;     // index in LEVELS
+  private watch = { frames: -60, spent: 0, before: 0, done: false }; // the first second is warm-up
+  private fullRows = 1; // before LEVELS, so the cards' grain keeps its size
   private material: ShaderMaterial;
   private quad: FullScreenQuad;
 
   private static target() {
-    return new WebGLRenderTarget(1, 1, { count: 2, type: HalfFloatType, depthBuffer: false });
+    return new WebGLRenderTarget(1, 1, { count: 2, depthBuffer: false });
   }
 
   constructor(private experience: Experience) {
@@ -110,14 +128,15 @@ export default class Fog {
   get layers() { return this.targets[0]!.textures; }
   get view() { return this.material.uniforms.uView!.value as Vector2; }
   /** Height of the image, and the frame its grain is on: the cards break into the same grain (World.updateGrain). */
-  get rows() { return this.targets[0]!.height; }
+  get rows() { return this.fullRows; }
   get frame() { return this.material.uniforms.uFrame!.value as number; }
   get drag() { return this.material.uniforms.uDrag!.value as number; }
 
   resize() {
     const { width, height } = this.experience.sizes;
     const quality = Fog.QUALITY[Fog.STYLE];
-    const rows = this.small ? quality.small.rows : quality.rows;
+    this.fullRows = this.small ? quality.small.rows : quality.rows;
+    const rows = Math.round(this.fullRows * Fog.LEVELS[this.level]!);
     const columns = Math.min(Math.round((rows * width) / height), rows * 3);
     for (const t of this.targets) t.setSize(columns, rows);
     this.hasHistory = false;
@@ -128,7 +147,6 @@ export default class Fog {
 
   update(scrollOffset: number, velocity: number, shown: number) {
     const u = this.material.uniforms;
-    u.uFrame!.value = (u.uFrame!.value + 1) % 64;
     this.amount = shown > 0.01 ? Fog.OPACITY * shown : 0;
     if (this.amount === 0) {
       this.field.release();
@@ -137,8 +155,22 @@ export default class Fog {
     }
     const renderer = this.experience.renderer.instance;
     const { delta, elapsed } = this.experience.time;
+    u.uDrag!.value = velocity * 1.27; // a card's average sideways drag, as in plane.vert: the mean of 2.0 * sin over a card
+
+    // Is it time for a new image? Otherwise the last one is shown again.
+    const moving = Math.abs(velocity) > 0.0005 || Math.abs(shown - this.lastShown) > 0.0005;
+    this.lastShown = shown;
+    this.calm = moving ? 0 : this.calm + delta;
+    this.waited += delta;
+    if (Math.abs(velocity) > 0.002) this.adapt(delta);
+    const interval = this.calm > Fog.CALM_MS ? Fog.DRIFTING_MS : Fog.MOVING_MS;
+    if (this.hasHistory && this.waited < interval - 3) return; // 3: frames are never exactly on time
+    const seconds = this.waited / 1000;
+    this.waited = 0;
+    u.uFrame!.value = (u.uFrame!.value + 1) % 64;
+
     const drift = this.still ? 0 : elapsed / 1000;
-    this.field.step(renderer, scrollOffset, shown, delta / 1000, drift);
+    this.field.step(renderer, scrollOffset, shown, seconds, drift);
 
     u.uTime!.value = drift;
     const last = this.targets[0]!;
@@ -149,11 +181,36 @@ export default class Fog {
     this.hasHistory = true;
     this.targets.reverse();
     u.uSmoke!.value = this.field.texture;
-    u.uDrag!.value = velocity * 1.27; // a card's average sideways drag, as in plane.vert: the mean of 2.0 * sin over a card
     u.uOpacity!.value = this.amount;
     renderer.setRenderTarget(this.targets[0]!);
     this.quad.render(renderer);
     renderer.setRenderTarget(null);
+  }
+
+  /**
+   * Too slow while scrolling? Draw a smaller image. If that doesn't help, the clouds
+   * weren't the problem (or the screen itself runs at 30 Hz): go back and leave it.
+   */
+  private adapt(delta: number) {
+    const w = this.watch;
+    if (w.done) return;
+    if (w.frames++ < 0) return;
+    w.spent += delta;
+    if (w.frames < 90) return;
+    const average = w.spent / w.frames;
+    w.frames = 0;
+    w.spent = 0;
+    if (w.before > 0 && average > w.before * 0.92) {
+      this.level--;
+      w.done = true;
+      this.resize();
+    } else if (average > Fog.SLOW_MS && this.level < Fog.LEVELS.length - 1) {
+      w.before = average;
+      this.level++;
+      this.resize();
+    } else {
+      w.before = 0;
+    }
   }
 
   /** Theme switch. Light text = dark page. */

@@ -19,8 +19,8 @@ import type { Project } from '~/data/projects'
  * Lives in `experience.overlay`, drawn after post-processing, so the edge fade never dims it.
  */
 export default class CursorPlane extends Mesh<PlaneGeometry, ShaderMaterial> {
-    static readonly WIDTH_PX = 220        // on-screen width, in CSS px
-    static readonly ASPECT = 8 / 5        // height / width, matches --card-aspect
+    static readonly WIDTH_PX = 340        // on-screen width, in CSS px
+    static readonly ASPECT = 1 / 1.7      // height / width, matches --card-aspect
     static readonly FOLLOW = 0.1          // how fast it chases the cursor
     static readonly BEND_STRENGTH = 0.25   // lag (in card widths) -> bend
     static readonly MAX_BEND = 0.15       // never bend more than 15% of the card

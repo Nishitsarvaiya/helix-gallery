@@ -17,7 +17,10 @@ export default class Renderer {
   constructor(private experience: Experience) {
     this.instance = new WebGLRenderer({
       canvas: experience.canvas,
-      antialias: true,
+      // No MSAA. The scene is drawn into the composer's targets, where the canvas's MSAA
+      // never applied; the canvas only gets a fullscreen quad and the cursor card, whose
+      // edges its shader smooths. Keeping 4 samples per pixel for that was pure cost.
+      antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
       // TRANSPARENT canvas: the page itself is the background, so the theme's
@@ -48,8 +51,7 @@ export default class Renderer {
   /**
  * Draw a scene straight onto the canvas, ON TOP of what's already there
  * (autoClear off). Used for the cursor card after post-processing, so the
- * edge fade doesn't touch it. Drawing to the canvas directly also gets the
- * canvas's MSAA, which the composer's render targets don't have.
+ * edge fade doesn't touch it.
  *
  * Transparent canvas: cursor.frag outputs STRAIGHT alpha, and three's
  * NormalBlending for a non-premultiplied material is

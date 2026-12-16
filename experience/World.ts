@@ -70,7 +70,7 @@ export default class World {
     this.geometry = new PlaneGeometry(1, 1, 8, 8);
 
     // Repeat the list until the helix has at least MIN_SLOTS cards, so the
-    // top-to-bottom wrap always happens off-screen. 7 x 2 = 14 isn't enough.
+    // top-to-bottom wrap always happens off-screen. 11 x 2 = 22 isn't enough.
     const MIN_SLOTS = 24;
     const copies = Math.max(2, Math.ceil(MIN_SLOTS / projects.length));
     const slots = Array.from({ length: copies }, () => projects).flat();

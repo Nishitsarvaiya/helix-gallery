@@ -9,46 +9,53 @@ export type Project = {
   title: string
   year: number
   shortDescription: string
-  /** Large image (1000x1600 AVIF) shown on the project page */
+  /** Hero image, 1120-1600px wide AVIF. All images are 1.7:1 (scripts/optimise-images.sh). */
   thumbnail: string
-  /** Mid-size DOM images (styleframes, about marquee). The hero AVIF is already light. */
+  /** 800x470 AVIF for mid-size DOM images (styleframes, about marquee) */
   medium: string
-  /** Tiny DOM images (inline about-text bubbles) */
+  /** 176x104 AVIF for tiny DOM images (inline about-text bubbles) */
   small: string
-  /** 512px-wide JPG, WebGL texture (decoded off the main thread) */
+  /** WebGL texture, decoded off the main thread. Same file as `medium`: one download for both. */
   texture: string
+  /** For the hero: lets small screens take `medium`, which is usually already in the cache. */
+  srcset: string
   styleframes: string[]
   externalUrl?: string
 }
 
-const slugs = ['hush', 'linen', 'terrace', 'atrium', 'dusk', 'morning', 'ampersand']
+type Entry = [slug: string, title: string, year: number, heroWidth: number, shortDescription: string]
 
-const make = (slug: string, title: string, year: number, shortDescription: string): Project => {
-  const i = slugs.indexOf(slug)
-  // Placeholder styleframes: the next three photos in the set.
-  const frames = [1, 2, 3].map((o) => slugs[(i + o) % slugs.length])
-  return {
-    slug,
-    title,
-    year,
-    shortDescription,
-    thumbnail: `/projects/${slug}.avif`, // 1000px wide, DOM
-    medium: `/projects/${slug}.avif`,
-    small: `/projects/${slug}-512.jpg`,
-    texture: `/projects/${slug}-512.jpg`, // 512px wide, WebGL
-    styleframes: frames.map((s) => `/projects/${s}.avif`),
-  }
-}
-
-export const projects: Project[] = [
-  make('hush', 'Hush', 2026, 'Low light, heavy curtains, one warm sofa. A room designed to lower your voice.'),
-  make('linen', 'Linen', 2025, 'Pale fabrics and soft edges. A study in how little a space needs.'),
-  make('terrace', 'Terrace', 2025, 'Folding wood, stone floor and green outside: an in-between room.'),
-  make('atrium', 'Atrium', 2025, 'Two chairs facing the glass. Built around the view, not the furniture.'),
-  make('dusk', 'Dusk', 2024, 'Blue hour indoors. One lamp doing all the work.'),
-  make('morning', 'Morning', 2024, 'First light through the blinds, drawn across an unmade bed.'),
-  make('ampersand', 'Ampersand', 2023, 'One chair, one print, one cat who decided this was their room.'),
+// heroWidth: how wide <slug>.avif is. Order = order on the spiral: neighbours differ in colour.
+const entries: Entry[] = [
+  ['lean', 'Lean', 2026, 1600, 'Red on grey, knee out. One corner, taken properly.'],
+  ['bend', 'Bend', 2026, 1530, 'A mountain road, pine forest on both sides, and one headlight.'],
+  ['dust', 'Dust', 2025, 1120, 'Last light, loose ground. Most of the picture is in the air.'],
+  ['cockpit', 'Cockpit', 2025, 1600, 'What the rider sees: two mirrors, a tank and the road coming up fast.'],
+  ['apex', 'Apex', 2025, 1600, 'Number 313, as close to the kerb as it gets.'],
+  ['ash', 'Ash', 2025, 1124, 'Two up across black sand, hills lost in the fog.'],
+  ['roadside', 'Roadside', 2024, 1600, 'Parked in the dirt after the climb, still ticking as it cools.'],
+  ['convoy', 'Convoy', 2024, 1332, 'Three bikes, one canyon, nobody in a hurry.'],
+  ['idle', 'Idle', 2024, 1600, 'A long fork, a low sun and a red light in the city.'],
+  ['blur', 'Blur', 2023, 1600, 'The bike holds still. Everything else moves.'],
+  ['queue', 'Queue', 2023, 1332, 'Saturday morning in town, helmets on, waiting to go.'],
 ]
+
+const hero = (slug: string) => `/projects/${slug}.avif`
+const medium = (slug: string) => `/projects/${slug}-800.avif`
+
+export const projects: Project[] = entries.map(([slug, title, year, heroWidth, shortDescription], i) => ({
+  slug,
+  title,
+  year,
+  shortDescription,
+  thumbnail: hero(slug),
+  medium: medium(slug),
+  small: `/projects/${slug}-176.avif`,
+  texture: medium(slug),
+  srcset: `${medium(slug)} 800w, ${hero(slug)} ${heroWidth}w`,
+  // Placeholder styleframes: the next three photos in the set.
+  styleframes: [1, 2, 3].map((o) => medium(entries[(i + o) % entries.length]![0])),
+}))
 
 export const socialLinks = [
   { label: 'Instagram', url: 'https://instagram.com' },

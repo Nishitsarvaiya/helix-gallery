@@ -23,7 +23,15 @@ function close() {
 		<button class="close" aria-label="Close project" @click="close">✕</button>
 		<div class="top">
 			<ProjectInfos :project="project" />
-			<img class="hero" :src="project.thumbnail" :alt="project.title" fetchpriority="high" />
+			<img
+				class="hero"
+				:src="project.thumbnail"
+				:srcset="project.srcset"
+				sizes="(max-width: 900px) 100vw, 170vh"
+				:alt="project.title"
+				fetchpriority="high"
+				decoding="async"
+			/>
 		</div>
 		<ProjectStyleframes :frames="project.styleframes" />
 	</article>

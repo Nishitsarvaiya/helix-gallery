@@ -36,6 +36,7 @@ export default class CardGrains {
   private points: Points[] = [];
   private geometry: BufferGeometry;
   private rows: number; // grains up a card
+  private reach = new Uniform(5); // cards further up or down than this are off screen
   private size = new Uniform(1); // one world unit at distance 1, in device pixels
   private state: [WebGLRenderTarget, WebGLRenderTarget];
   private sim: ShaderMaterial;
@@ -72,6 +73,7 @@ export default class CardGrains {
         uTime: new Uniform(0),
         uDelta: new Uniform(0),
         uCalm: new Uniform(0),
+        uReach: this.reach,
       },
       defines: {
         FIELD_HEIGHT: FogField.HEIGHT.toFixed(5),
@@ -136,7 +138,10 @@ export default class CardGrains {
 
   resize() {
     const { height, pixelRatio } = this.experience.sizes;
-    this.size.value = (height * pixelRatio) / (2 * Math.tan((this.experience.camera.instance.fov * Math.PI) / 360));
+    const half = Math.tan((this.experience.camera.instance.fov * Math.PI) / 360);
+    this.size.value = (height * pixelRatio) / (2 * half);
+    // Half the view's height at the far side of the spiral, plus a card and its trail.
+    this.reach.value = half * (8 + ProjectPlane.RADIUS) + 1.1;
   }
 
   /** Call after the fog has moved. */
@@ -146,7 +151,7 @@ export default class CardGrains {
     this.idle = Math.abs(velocity) > 0.0005 ? 0 : this.idle + time.delta;
     const awake = this.idle < CardGrains.SLEEP_MS && shown > 0.01;
     this.uniforms.uSwept!.value = awake ? 1 : 0;
-    for (const p of this.points) p.visible = awake && Math.abs(p.parent!.position.y) < 5; // on screen, roughly
+    for (const p of this.points) p.visible = awake && Math.abs(p.parent!.position.y) < this.reach.value;
     if (!awake) return;
 
     const u = this.sim.uniforms;

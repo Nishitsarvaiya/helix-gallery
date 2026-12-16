@@ -45,10 +45,13 @@ components/            ExperienceCanvas, CartoonCursor, SiteChrome, ViewSwitch, 
 pages/                 index, about, projects/[slug]
 utils/transitions.ts   page transitions + Lenis hooks
 data/projects.ts       placeholder content
+scripts/               optimise-images.sh: photos -> public/projects
 ```
 
-Placeholder images are under `public/projects` (1000x1600 AVIF + 512px JPG texture
-per project). UI sounds come from [button-sounds](https://buttons.joshwcomeau.com)
+Project images are under `public/projects`: three AVIFs per photo, cropped to the cards'
+1.7:1 (up to 1600px for the project page, 800px for the cards and mid-size images, 176px
+for the tiny ones). To change them, edit the list in `scripts/optimise-images.sh`, run it on
+a folder of photos (needs ffmpeg), and update `data/projects.ts`. UI sounds come from [button-sounds](https://buttons.joshwcomeau.com)
 by Josh W. Comeau (MIT): recorded switches, knobs and toggles, several takes per
 sound. They're grouped into four kits (keyboard, controller, desk, synth) in
 `KITS` in `plugins/audio.client.ts`; each fresh load picks one at random, never

@@ -12,6 +12,7 @@ uniform float uScroll;      // in cards, 0..uCount
 uniform float uCount;       // cards on the spiral
 uniform float uTime;
 uniform float uDelta;       // seconds
+uniform float uReach;       // cards further up or down than this are off screen
 uniform float uCalm;        // 0 = moving or only just stopped, 1 = settled down
 
 varying vec2 vUv;
@@ -41,6 +42,11 @@ void main() {
   // Where the grain is now. Same layout as ProjectPlane.update(); a card's right is
   // toward SMALLER angles.
   float k = mod(index - uScroll, uCount) - floor(uCount * 0.5);
+  // PERF: off screen, every grain is simply home.
+  if (abs(k * VERTICAL_GAP - 0.8) > uReach) {
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
   vec2 p = vec2(k * ANGLE_GAP * RADIUS - card.x, k * VERTICAL_GAP - 0.8 + card.y) + away;
   vec2 flow = texture2D(uFlow, vec2(p.x / (RADIUS * TAU), p.y / FIELD_HEIGHT + 0.5)).xy;
 

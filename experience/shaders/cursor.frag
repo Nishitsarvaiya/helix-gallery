@@ -26,7 +26,7 @@ vec2 coverUv(vec2 uv, vec2 imageSizes) {
 }
 
 // Same corner shape as plane.frag (keep these two in sync).
-#define CORNER_RADIUS 0.12  // in card units (card is 1 x 1.6)
+#define CORNER_RADIUS 0.07  // in card units (card is 1 x 0.59); as round as the cards on the spiral
 #define SQUIRCLE_N 4.0
 
 // Squircle corners: a rounded rect whose corners are SUPERELLIPSE arcs,

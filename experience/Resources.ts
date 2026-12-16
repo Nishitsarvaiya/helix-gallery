@@ -14,8 +14,8 @@ export type ImageTexture = Texture<ImageBitmap | HTMLImageElement>
  * a missing texture or pops in late.
  *
  * PERF, three things keep this from stuttering the page:
- *  1. Size: textures are 512px-wide JPGs (~40-80 KB each), not the 1000px AVIFs
- *     the DOM shows. A card on screen is ~300-450 CSS px wide and blurred/moving.
+ *  1. Size: textures are 800x470 AVIFs (~13-48 KB each), already cropped to the card's
+ *     shape, so nothing is uploaded only to be cut off. The DOM uses the same files.
  *  2. Decode OFF the main thread: ImageBitmapLoader uses createImageBitmap, which
  *     decodes in the background. TextureLoader uses an <img>, which the browser
  *     decodes on the main thread at the moment of the first GPU upload, i.e. in

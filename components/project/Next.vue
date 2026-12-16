@@ -62,7 +62,17 @@ function go() {
 	<section class="next">
 		<NuxtLink to="/" class="back u-link">back to home</NuxtLink>
 		<div class="frame">
-			<img ref="image" :src="project.thumbnail" :alt="project.title" loading="lazy" decoding="async" data-clickable @click="go" />
+			<img
+				ref="image"
+				:src="project.thumbnail"
+				:srcset="project.srcset"
+				sizes="(max-width: 900px) 88vh, 105vh"
+				:alt="project.title"
+				loading="lazy"
+				decoding="async"
+				data-clickable
+				@click="go"
+			/>
 			<span ref="tagA" class="tag tag-a">keep scrolling</span>
 			<span ref="tagB" class="tag tag-b">next</span>
 			<h4>{{ project.title }}</h4>
